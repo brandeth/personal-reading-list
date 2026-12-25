@@ -22,7 +22,7 @@ This checklist is the project plan and progress record. Work in order unless a u
 
 ## Phase 2 — Accounts and guest entry
 
-- [ ] **2.1 Registration and private library.** Use the existing User model and session guard. Validate name, email, password and confirmation. Register and sign in, redirect to `/library`, show an empty personal library and allow sign-out. Test duplicate email, invalid input, guest redirects, refresh and logout. Keep the demo separate.
+- [x] **2.1 Registration and private library.** Use the existing User model and session guard. Validate name, email, password and confirmation. Register and sign in, redirect to `/library`, show an empty personal library and allow sign-out. Test duplicate email, invalid input, guest redirects, refresh and logout. Keep the demo separate.
 - [ ] **2.2 Returning readers.** Add sign-in, persistent sessions, password reset requests and expiring email links. Test invalid credentials, throttling and expired or reused links. Verify that sessions cannot expose another reader's data.
 - [ ] **2.3 Landing page.** Move the demo to `/guest`. At `/` show a hero, a cover or shelf showcase, three to four benefits, Sign Up, Try as Guest and a sign-in link. Enter the demo in one click. Explain what is temporary and what an account saves. Avoid blocking guest browsing.
 
@@ -59,6 +59,10 @@ After core delivery, prioritize filtered saved search with keyboard shortcut, Go
 
 Run `cargo test` with a dedicated PostgreSQL test role able to create isolated databases, `cargo fmt --check`, `cargo clippy --all-targets`, `npm run types:check`, `npm run check`, `npx vp test run` and `npm run build`. For UI changes also check the affected flow in a browser. Keep verification notes below current.
 
-Phase 1 uses a read-only 2026 snapshot. Search is local to the 45 books. Covers use Open Library URLs and may vary by edition or availability. Registration, editing and catalog requests are pending.
+Phase 1 uses a read-only 2026 snapshot. Search is local to the 45 books. Covers use Open Library URLs and may vary by edition or availability. Editing and catalog requests are pending.
 
 Phase 1 passed two Rust HTTP tests on an isolated PostgreSQL instance and three frontend tests. Formatting, Clippy, TypeScript, lint and the production build passed. Browser checks covered 1280 px desktop and 375 and 320 px mobile layouts, including shelf filtering, sorting, cross-shelf search, missing covers, details and Escape restoring focus. The default development role lacks database creation permission, so use a separate test instance or a dedicated test role. No development role changes were made.
+
+Phase 2.1 passed nine Rust HTTP tests and three frontend tests. Browser checks against a disposable PostgreSQL database covered a guest redirect, mismatched passwords, automatic sign-in, refresh, switching between the demo and private library, logout and Back navigation. The sign-up form accepts up to ten submissions per minute per client. The existing users and sessions tables support this phase. Personal shelves display zero counts until Phase 3 adds storage.
+
+Next, implement returning-reader sign-in in 2.2. Move the login page marker from `registration::create` to the new sign-in page and update guest redirect tests. A reader should be able to sign out, then return to the same account using their email and password. Follow with remember-me and password reset.
