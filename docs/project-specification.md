@@ -1,0 +1,64 @@
+# Bookshelf project specification
+
+Bookshelf is a private reading tracker for readers who want to organize a collection, pick up where they left off, and reflect on a year of reading. A visitor can explore a populated library before deciding whether to create an account. Social feeds, public reviews and ads are outside the core scope.
+
+This checklist is the project plan and progress record. Work in order unless a user request or dependency changes the priority. A checked box means the stated behavior is implemented and verified. Keep partial work open, record limitations, and recommend the first actionable unchecked item after each change.
+
+## Reference and design decisions
+
+- Based on the Frontend Mentor Bookshelf product challenge in the local, Git-ignored `design-reference/personal-reading-list/`. The brief, 12 core requirements, technical requirements and accessibility guide define the release. The preview is a concept. The brand kit guides the visual system.
+- Use the existing Laravel for Rust, PostgreSQL, Inertia, React, TypeScript, Tailwind and Vite Plus stack. Use Open Library for catalog search. Guest data is disposable. Account libraries persist across sessions and devices.
+- Start at the preview's Currently Reading shelf until the public landing page is ready. The tracked [guest fixture](../database/seeders/guest-books.json) combines the supplied JSON metadata with selected CSV ratings and notes. Where the CSV differs, the preview determines the shelves, progress and goal. Dates are illustrative. Keep the fixture usable without the ignored folder.
+- All Books is an aggregate. Each book belongs to one shelf. Favorites is a sample custom shelf. The 2026 demo has 20 Read entries, 15 finished in 2026 and 5 earlier. Calculate goal progress from completion dates, independently of shelf counts.
+- Use paper `#faf8f5`, linen `#f3f0eb`, white surfaces, ink `#2c2420` and copper `#a8612b`. Use darker foregrounds for contrast. Use Lora for titles and notes, Inter for controls, Lucide icons, 2:3 covers, soft shadows and a 4 px spacing scale. A 240 px desktop rail becomes a one-tap drawer on narrow screens.
+
+## Phase 1 — Browse a guest library
+
+- [x] Render the guest library at `/` through Inertia with 45 unique entries across five primary genres. Show counts for All Books (45), Currently Reading (5), Want to Read (15), Read (20) and Favorites (5).
+- [x] Open on Project Hail Mary (65%), Educated (30%), The Name of the Wind (82%), Deep Work (15%) and Circe (47%) in recent order. Show 15 of 24 books, 63% complete and 9 remaining.
+- [x] Filter shelf names. Search the entire guest library by title, author, ISBN or note as the reader types. Clearing restores the selected shelf. Offer recovery for no matches. Sort by date added, title, author, date read or rating.
+- [x] Open read-only details with available metadata, progress, dates, rating, notes and an Open Library link when ISBN exists. Reserve cover space and handle missing or failed images, missing ISBNs, missing page counts, multiple authors and long titles.
+- [x] Provide responsive cards, keyboard navigation, visible focus, progress values, a skip link, a mobile drawer and dismissible details.
+
+## Phase 2 — Accounts and guest entry
+
+- [ ] **2.1 Registration and private library.** Use the existing User model and session guard. Validate name, email, password and confirmation. Register and sign in, redirect to `/library`, show an empty personal library and allow sign-out. Test duplicate email, invalid input, guest redirects, refresh and logout. Keep the demo separate.
+- [ ] **2.2 Returning readers.** Add sign-in, persistent sessions, password reset requests and expiring email links. Test invalid credentials, throttling and expired or reused links. Verify that sessions cannot expose another reader's data.
+- [ ] **2.3 Landing page.** Move the demo to `/guest`. At `/` show a hero, a cover or shelf showcase, three to four benefits, Sign Up, Try as Guest and a sign-in link. Enter the demo in one click. Explain what is temporary and what an account saves. Avoid blocking guest browsing.
+
+## Phase 3 — Persistent libraries and shelf management
+
+- [ ] **3.1 Data model.** Add forward migrations and models for normalized books, shelves and library entries. Store source work and edition IDs, nullable ISBNs, contributors, cover, publisher, description, page count, genres and publication date. Uniquely constrain reader and work, index owner, shelf and sort keys, and enforce same-owner membership. Preserve a metadata snapshot.
+- [ ] **3.2 Shelf actions.** Provision the three protected defaults. Create, rename, manually reorder and delete custom shelves. Confirm deletion and move affected entries to Want to Read in one transaction. Move books between shelves and refresh counts. Test ownership, empty states and concurrent changes.
+- [ ] **3.3 Overview.** Show totals, completions this year, a goal or a set-goal action, current reads, and five to eight previews per shelf with See all. Page larger shelves. Sort and filter by genre, author and rating on the server. Verify 100+ entries without loading the whole library per shelf.
+- [ ] **3.4 Guest changes.** Start with the fixture, isolate changes by session, and discard on expiry. Keep guest features aligned with each subsequent phase. Decide with the user how to handle saving guest edits at registration without copying unwanted sample books.
+
+## Phase 4 — Find and add books
+
+- [ ] **4.1 Catalog search.** Distinguish Open Library discovery from searching saved books. Support title, author and ISBN, 20–30 results at a time, more results, covers, authors, first publication year and page count. Provide loading, no-match, offline, timeout, rate-limit and retry states. Cache and throttle provider calls, targeting at most one sustained request per second.
+- [ ] **4.2 Add to shelf.** Offer one-action Want to Read and a shelf chooser. Group editions by work ID, normalize ISBNs and handle missing identifiers without merging unrelated titles. Mark saved books and reject duplicate submissions. Test with HTTP fakes including incomplete, malformed and unavailable responses.
+- [ ] **4.3 Discovery decision.** Discuss the empty library and browsing suggestions before building a discovery experience beyond basic search.
+
+## Phase 5 — Reading, notes and goals
+
+- [ ] **5.1 Book details.** Add a linkable view with back navigation, shelf changes, editable notes, accessible 1–5 ratings, dates and external links. Validate and authorize every write.
+- [ ] **5.2 Progress.** Agree on the quick-update interaction. Support pages on Currently Reading and percentages when length is unknown. Validate bounds, save timestamps and history, update from the overview and details, roll back failed optimistic edits and prompt at 100% before moving to Read. Record completion once.
+- [ ] **5.3 Goals.** Persist one editable positive target per reader and year. Count completions by date. Show remaining books and pace relative to elapsed days in the year. Handle leap years, no target, exceeded targets and a gentle completion celebration. Persist display and default shelf preferences.
+
+## Phase 6 — Insights and release
+
+- [ ] **6.1 Year in review.** Discuss presentation and treatment of re-reads. Use dated completions for monthly totals, genres, pages and pace. Show accessible text equivalents and useful sparse or empty states. Include populated guest statistics.
+- [ ] **6.2 Release checks.** Test guest and account journeys, ownership isolation, failures, keyboard and screen reader behavior, reduced motion, 200% zoom and mobile through desktop. Meet WCAG 2.1 AA, including 4.5:1 body contrast, 3:1 large text, labeled controls, announced changes, focus restoration and 44 px mobile targets. Avoid horizontal overflow.
+- [ ] **6.3 Performance and deployment.** Target landing interactivity under 2 s, library under 3 s, catalog under 1.5 s including API latency and saved search under 500 ms. Check smooth scrolling through 50+ covers, appropriately sized lazy images and stable layout. Deploy with HTTPS, production secrets and working mail and queues when authorized. Record Lighthouse results in README, targeting performance above 85, accessibility and best practices above 90.
+
+## Optional backlog
+
+After core delivery, prioritize filtered saved search with keyboard shortcut, Goodreads CSV preview and deduplication for 500+ rows, system and manual dark mode, editable multi-genre tags, an activity timeline and confirmed bulk actions. The reference also suggests deeper statistics, accessibility preferences, tactile cover interactions, shareable reading cards and an AI companion. Choose enhancements separately.
+
+## Verification and handoff
+
+Run `cargo test` with a dedicated PostgreSQL test role able to create isolated databases, `cargo fmt --check`, `cargo clippy --all-targets`, `npm run types:check`, `npm run check`, `npx vp test run` and `npm run build`. For UI changes also check the affected flow in a browser. Keep verification notes below current.
+
+Phase 1 uses a read-only 2026 snapshot. Search is local to the 45 books. Covers use Open Library URLs and may vary by edition or availability. Registration, editing and catalog requests are pending.
+
+Phase 1 passed two Rust HTTP tests on an isolated PostgreSQL instance and three frontend tests. Formatting, Clippy, TypeScript, lint and the production build passed. Browser checks covered 1280 px desktop and 375 and 320 px mobile layouts, including shelf filtering, sorting, cross-shelf search, missing covers, details and Escape restoring focus. The default development role lacks database creation permission, so use a separate test instance or a dedicated test role. No development role changes were made.

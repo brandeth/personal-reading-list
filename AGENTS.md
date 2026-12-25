@@ -34,6 +34,20 @@ This is a full-stack Laravel for Rust application with an Inertia + React + Type
 - Write expressive, direct, idiomatic Rust. Favor clear domain names, short cohesive functions, and shallow structure over layers of indirection (no speculative repositories or abstract wrappers). Use comments sparingly—only for a non-obvious *why*, never to narrate what the code does.
 - Keep tests straightforward and focused on app behavior. Write HTTP feature tests (`app.get`, `app.post`, etc.) with subsystem fakes (`queue::fake`, `mail::fake`, etc.), and test jobs, listeners, and scheduled logic directly in their own test files. Verify changes with real tests rather than throwaway scripts, and do not test framework behavior itself.
 
+## Project Specification and Next Steps
+
+- Read [the Bookshelf specification](docs/project-specification.md) before planning or implementing work. Use its checklist to track scope and dependencies across sessions.
+- After an implementation, bug fix, or integration, update the relevant checklist and verification notes. Keep incomplete or unverified work visible. Suggest the next concrete task and why it comes next, before the Git suggestions.
+- When asked “what’s next”, check the specification against the current code and tests. Identify the earliest unfinished task, any blockers, and a recommended next step with a clear success condition. If the plan is complete, suggest an improvement from the backlog. A status question alone does not start implementation.
+
+## Branch and Commit Suggestions
+
+After every implementation, bug fix, or integration, end the final response with three suggested values for the completed work. Put each value in its own fenced code block with the label above it so the user can copy each one separately.
+
+- **Branch title** — A short, valid Git branch name in lowercase with hyphens between words.
+- **Commit title** — A single line that summarizes the change in the imperative mood.
+- **Commit description** — A brief explanation of what changed and why.
+
 ## Skills
 
 Load the relevant skill under `.agents/skills/` when working on these areas:
