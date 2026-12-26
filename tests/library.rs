@@ -2,8 +2,20 @@ use laravel::testing::prelude::*;
 use serde_json::Value;
 
 #[laravel::test]
-async fn guests_can_browse_the_sample_library(app: Application) {
+async fn visitors_land_on_a_public_page_without_library_data(app: Application) {
     app.get("/")
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .component("Landing")
+        .equals("signedIn", false)
+        .missing("books")
+        .missing("readerName");
+}
+
+#[laravel::test]
+async fn guests_can_browse_the_sample_library(app: Application) {
+    app.get("/guest")
         .await
         .assert_ok()
         .assert_inertia()

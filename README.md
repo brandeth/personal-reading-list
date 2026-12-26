@@ -2,7 +2,7 @@
 
 Bookshelf is a personal reading tracker built with Laravel for Rust, Inertia, React and PostgreSQL. See the [project specification and implementation checklist](docs/project-specification.md) for the current phase, design decisions, remaining tasks and verification steps.
 
-With dependencies installed and the local database configured and migrated, run `laravel dev` and visit [the guest library](http://localhost:8000). Browse 45 read-only sample books from the Frontend Mentor Bookshelf challenge, with covers from Open Library.
+With dependencies installed and the local database configured and migrated, run `laravel dev` and visit [Bookshelf](http://localhost:8000). Choose **Try as Guest** to open [the demo library](http://localhost:8000/guest) and browse 45 read-only sample books from the Frontend Mentor Bookshelf challenge, with covers from Open Library.
 
 [Register](http://localhost:8000/register) or [sign in](http://localhost:8000/login) to open your [private library](http://localhost:8000/library). Choose **Remember me** on a trusted device to stay signed in after the session expires. The demo library stays separate from your account.
 

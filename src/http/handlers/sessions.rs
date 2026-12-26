@@ -4,7 +4,7 @@ use laravel::inertia::{self, Inertia, Page, props};
 use laravel::prelude::*;
 use laravel::rate_limit::Limit;
 
-use crate::http::handlers::{guest_library, library};
+use crate::http::handlers::{landing, library};
 use crate::models::User;
 
 #[laravel::auth::page(login)]
@@ -37,5 +37,5 @@ pub async fn destroy(auth: Auth<User>, inertia: Inertia) -> laravel::Result<Redi
     auth.logout().await?;
     inertia.clear_history();
 
-    Ok(redirect!(guest_library::index))
+    Ok(redirect!(landing::show))
 }

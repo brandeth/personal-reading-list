@@ -82,6 +82,16 @@ async fn readers_can_browse_the_demo_without_registering_again(app: Application)
         .acting_as(&user)
         .await
         .assert_inertia()
+        .component("Landing")
+        .equals("signedIn", true)
+        .missing("books")
+        .missing("readerName");
+
+    app.get("/guest")
+        .acting_as(&user)
+        .await
+        .assert_inertia()
+        .component("Library")
         .equals("signedIn", true)
         .has_count("books", 45)
         .missing("readerName");
