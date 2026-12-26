@@ -262,9 +262,9 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
             <dialog ref={drawer} aria-label="Shelves" className="m-0 h-dvh max-h-none w-72 max-w-full text-ink">
                 <Sidebar {...sidebar} close={() => drawer.current?.close()} />
             </dialog>
-            <header className="sticky top-0 z-10 flex items-center justify-end gap-3 border-b border-rule bg-paper p-3 md:gap-4 md:px-8 md:py-4">
+            <header className="sticky top-0 z-10 flex flex-wrap items-center justify-end gap-2 border-b border-rule bg-paper p-3 md:gap-4 md:px-8 md:py-4">
                 <button
-                    className="grid size-11 shrink-0 place-items-center md:hidden"
+                    className="mr-auto grid size-11 shrink-0 place-items-center md:hidden"
                     aria-label="Open shelves"
                     aria-haspopup="dialog"
                     onClick={() => drawer.current?.showModal()}
@@ -287,7 +287,7 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
                     </>
                 ) : (
                     <>
-                        <div className="min-w-0 flex-1 md:max-w-70">
+                        <div className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full md:max-w-70">
                             <SearchField
                                 label="Search books"
                                 value={query}
@@ -297,6 +297,14 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
                                 }}
                             />
                         </div>
+                        {!signedIn && (
+                            <Link
+                                href="/login"
+                                className="flex min-h-11 items-center px-2 text-sm font-semibold text-strong hover:underline md:min-h-9"
+                            >
+                                Sign in
+                            </Link>
+                        )}
                         <Link
                             href={signedIn ? '/library' : '/register'}
                             className="flex min-h-11 shrink-0 items-center rounded-lg bg-accent px-3 text-sm font-semibold text-white hover:bg-strong md:min-h-9"

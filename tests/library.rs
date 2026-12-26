@@ -23,7 +23,7 @@ async fn guests_can_browse_the_sample_library(app: Application) {
 }
 
 #[laravel::test]
-async fn guests_must_register_before_accessing_private_routes(app: Application) {
-    app.get("/library").await.assert_redirect_to("/register");
-    app.post("/logout").await.assert_redirect_to("/register");
+async fn guests_must_sign_in_before_accessing_private_routes(app: Application) {
+    app.get("/library").await.assert_redirect_to("/login");
+    app.post("/logout").await.assert_redirect_to("/login");
 }

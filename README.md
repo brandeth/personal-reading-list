@@ -4,7 +4,18 @@ Bookshelf is a personal reading tracker built with Laravel for Rust, Inertia, Re
 
 With dependencies installed and the local database configured and migrated, run `laravel dev` and visit [the guest library](http://localhost:8000). Browse 45 read-only sample books from the Frontend Mentor Bookshelf challenge, with covers from Open Library.
 
-[Register](http://localhost:8000/register) to open an empty [private library](http://localhost:8000/library). Registration signs you in automatically. Refreshing preserves the session. Once you sign out, returning to the account requires the sign-in feature planned for Phase 2.2.
+[Register](http://localhost:8000/register) or [sign in](http://localhost:8000/login) to open your [private library](http://localhost:8000/library). Choose **Remember me** on a trusted device to stay signed in after the session expires. The demo library stays separate from your account.
+
+## Testing password reset locally
+
+With the default `MAIL_MAILER=log`, the queue worker prints the reset email to the application log. If your PowerShell session sets `RUST_LOG=warn`, it overrides `LOG_LEVEL=info` and hides the link. Start the development server and queue worker with info logging in that terminal.
+
+```powershell
+$env:RUST_LOG = 'info'
+laravel dev
+```
+
+Use [Forgot password](http://localhost:8000/forgot-password) with a registered email and open the link from the queue output. The link works once for up to an hour. Resetting your password signs you out on all devices. Keep these logs private. For real delivery, configure a mail provider and sender, set `APP_NAME=Bookshelf` and the correct `APP_URL`, and keep the queue worker running.
 
 <p align="center"><a href="https://laravel.com" target="_blank"><img src="https://raw.githubusercontent.com/laravel/art/master/logo-lockup/5%20SVG/2%20CMYK/1%20Full%20Color/laravel-logolockup-cmyk-red.svg" width="400" alt="Laravel Logo"></a></p>
 

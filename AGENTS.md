@@ -46,7 +46,7 @@ After every implementation, bug fix, or integration, end the final response with
 
 - **Branch title** — A short, valid Git branch name in lowercase with hyphens between words.
 - **Commit title** — A single line that summarizes the change in the imperative mood.
-- **Commit description** — A brief explanation of what changed and why.
+- **Commit description** — Use a short bulleted list by default. Explain what changed and why in natural language, with one distinct idea per bullet. Let the editor wrap each bullet automatically.
 
 ## Skills
 
