@@ -50,11 +50,17 @@ async fn registration_opens_a_private_library_until_logout(app: Application) -> 
     app.get("/library")
         .with_cookies_from(&logout)
         .await
-        .assert_redirect_to("/register");
+        .assert_redirect_to("/login");
     app.get("/library")
         .with_cookies_from(&refresh)
         .await
-        .assert_redirect_to("/register");
+        .assert_redirect_to("/login");
+    app.post("/login")
+        .with_cookies_from(&logout)
+        .form([("email", "Ada@Example.com"), ("password", "reading-list-2026")])
+        .await
+        .assert_redirect_to("/library")
+        .assert_authenticated_as(&user);
     Ok(())
 }
 

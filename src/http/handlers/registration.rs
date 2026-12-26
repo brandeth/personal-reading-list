@@ -9,8 +9,6 @@ use laravel::validation::invalid;
 use crate::http::handlers::library;
 use crate::models::User;
 
-// Registration is the guest entry point until the returning-reader sign-in page ships.
-#[laravel::auth::page(login)]
 pub async fn create() -> Page {
     inertia::render("auth/Register", props! {})
 }

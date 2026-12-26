@@ -23,7 +23,7 @@ This checklist is the project plan and progress record. Work in order unless a u
 ## Phase 2 — Accounts and guest entry
 
 - [x] **2.1 Registration and private library.** Use the existing User model and session guard. Validate name, email, password and confirmation. Register and sign in, redirect to `/library`, show an empty personal library and allow sign-out. Test duplicate email, invalid input, guest redirects, refresh and logout. Keep the demo separate.
-- [ ] **2.2 Returning readers.** Add sign-in, persistent sessions, password reset requests and expiring email links. Test invalid credentials, throttling and expired or reused links. Verify that sessions cannot expose another reader's data.
+- [x] **2.2 Returning readers.** Add sign-in, persistent sessions, password reset requests and expiring email links. Test invalid credentials, throttling and expired or reused links. Verify that sessions cannot expose another reader's data.
 - [ ] **2.3 Landing page.** Move the demo to `/guest`. At `/` show a hero, a cover or shelf showcase, three to four benefits, Sign Up, Try as Guest and a sign-in link. Enter the demo in one click. Explain what is temporary and what an account saves. Avoid blocking guest browsing.
 
 ## Phase 3 — Persistent libraries and shelf management
@@ -65,4 +65,8 @@ Phase 1 passed two Rust HTTP tests on an isolated PostgreSQL instance and three 
 
 Phase 2.1 passed nine Rust HTTP tests and three frontend tests. Browser checks against a disposable PostgreSQL database covered a guest redirect, mismatched passwords, automatic sign-in, refresh, switching between the demo and private library, logout and Back navigation. The sign-up form accepts up to ten submissions per minute per client. The existing users and sessions tables support this phase. Personal shelves display zero counts until Phase 3 adds storage.
 
-Next, implement returning-reader sign-in in 2.2. Move the login page marker from `registration::create` to the new sign-in page and update guest redirect tests. A reader should be able to sign out, then return to the same account using their email and password. Follow with remember-me and password reset.
+Phase 2.2 routes guests to `/login` and supports optional remembered sign-in. Five attempts per minute are allowed per email and client network. Reset requests at `/forgot-password` return the same message for known and unknown accounts. Requests are limited to five per minute per client and repeat emails are suppressed for 60 seconds. Single-use reset links expire after one hour. Successful resets revoke previous sessions and remembered sign-ins.
+
+Phase 2.2 verification covered 16 Rust HTTP tests on isolated PostgreSQL and three frontend tests. Browser checks included desktop and mobile sign-in, registration, logout, remembered sign-in, requesting a reset link and the invalid-link screen. A local database queue worker logged the reset email with `RUST_LOG=info`. External delivery still depends on provider configuration. See the [local mail instructions](../README.md#testing-password-reset-locally).
+
+Next, implement Phase 2.3. Move the sample library to `/guest`, update demo links and logout redirects, and give visitors a public landing page with one-click access to the demo, registration and sign-in. Preserve direct access to `/library` for signed-in readers.
