@@ -2,10 +2,11 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{guest_library, library, password_reset_links, passwords, registration, sessions};
+use crate::http::handlers::{guest_library, landing, library, password_reset_links, passwords, registration, sessions};
 
 pub fn routes(route: &mut Router) {
-    route.get("/", guest_library::index);
+    route.get("/", landing::show);
+    route.get("/guest", guest_library::index);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", sessions::create);

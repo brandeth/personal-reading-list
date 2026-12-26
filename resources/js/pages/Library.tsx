@@ -52,8 +52,10 @@ function Sidebar({
     return (
         <div className="flex min-h-full flex-col bg-linen text-secondary">
             <div className="flex h-20 items-center gap-2.5 px-5">
-                <img src="/bookshelf.svg" alt="" width="32" height="32" />
-                <span className="font-serif text-xl font-bold text-ink">Bookshelf</span>
+                <Link href="/" className="flex min-h-11 items-center gap-2.5 font-serif text-xl font-bold text-ink">
+                    <img src="/bookshelf.svg" alt="" width="32" height="32" />
+                    Bookshelf
+                </Link>
                 {close && (
                     <button
                         className="ml-auto grid size-11 place-items-center"
@@ -364,7 +366,7 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
                             together.
                         </p>
                         <Link
-                            href="/"
+                            href="/guest"
                             className="mt-5 flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-strong"
                         >
                             <BookOpen size={17} aria-hidden="true" /> Browse the demo library

@@ -31,10 +31,10 @@ export function AuthCard({ title, description, status, children, footer }: CardP
                     {footer && <p className="mt-5 text-center text-sm text-secondary">{footer}</p>}
                 </section>
                 <Link
-                    href="/"
+                    href="/guest"
                     className="mx-auto mt-3 flex min-h-11 w-fit items-center gap-2 text-sm font-medium text-strong hover:underline"
                 >
-                    <ArrowLeft size={16} aria-hidden="true" /> Back to the demo library
+                    <ArrowLeft size={16} aria-hidden="true" /> Browse the demo library
                 </Link>
             </div>
         </main>

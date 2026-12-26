@@ -8,13 +8,13 @@ This checklist is the project plan and progress record. Work in order unless a u
 
 - Based on the Frontend Mentor Bookshelf product challenge in the local, Git-ignored `design-reference/personal-reading-list/`. The brief, 12 core requirements, technical requirements and accessibility guide define the release. The preview is a concept. The brand kit guides the visual system.
 - Use the existing Laravel for Rust, PostgreSQL, Inertia, React, TypeScript, Tailwind and Vite Plus stack. Use Open Library for catalog search. Guest data is disposable. Account libraries persist across sessions and devices.
-- Start at the preview's Currently Reading shelf until the public landing page is ready. The tracked [guest fixture](../database/seeders/guest-books.json) combines the supplied JSON metadata with selected CSV ratings and notes. Where the CSV differs, the preview determines the shelves, progress and goal. Dates are illustrative. Keep the fixture usable without the ignored folder.
+- The public landing page at `/` links to the demo at `/guest`, which opens on Currently Reading. The tracked [guest fixture](../database/seeders/guest-books.json) combines the supplied JSON metadata with selected CSV ratings and notes. Where the CSV differs, the preview determines the shelves, progress and goal. Dates are illustrative. Keep the fixture usable without the ignored folder.
 - All Books is an aggregate. Each book belongs to one shelf. Favorites is a sample custom shelf. The 2026 demo has 20 Read entries, 15 finished in 2026 and 5 earlier. Calculate goal progress from completion dates, independently of shelf counts.
 - Use paper `#faf8f5`, linen `#f3f0eb`, white surfaces, ink `#2c2420` and copper `#a8612b`. Use darker foregrounds for contrast. Use Lora for titles and notes, Inter for controls, Lucide icons, 2:3 covers, soft shadows and a 4 px spacing scale. A 240 px desktop rail becomes a one-tap drawer on narrow screens.
 
 ## Phase 1 — Browse a guest library
 
-- [x] Render the guest library at `/` through Inertia with 45 unique entries across five primary genres. Show counts for All Books (45), Currently Reading (5), Want to Read (15), Read (20) and Favorites (5).
+- [x] Render the guest library at `/guest` through Inertia with 45 unique entries across five primary genres. Show counts for All Books (45), Currently Reading (5), Want to Read (15), Read (20) and Favorites (5).
 - [x] Open on Project Hail Mary (65%), Educated (30%), The Name of the Wind (82%), Deep Work (15%) and Circe (47%) in recent order. Show 15 of 24 books, 63% complete and 9 remaining.
 - [x] Filter shelf names. Search the entire guest library by title, author, ISBN or note as the reader types. Clearing restores the selected shelf. Offer recovery for no matches. Sort by date added, title, author, date read or rating.
 - [x] Open read-only details with available metadata, progress, dates, rating, notes and an Open Library link when ISBN exists. Reserve cover space and handle missing or failed images, missing ISBNs, missing page counts, multiple authors and long titles.
@@ -24,7 +24,7 @@ This checklist is the project plan and progress record. Work in order unless a u
 
 - [x] **2.1 Registration and private library.** Use the existing User model and session guard. Validate name, email, password and confirmation. Register and sign in, redirect to `/library`, show an empty personal library and allow sign-out. Test duplicate email, invalid input, guest redirects, refresh and logout. Keep the demo separate.
 - [x] **2.2 Returning readers.** Add sign-in, persistent sessions, password reset requests and expiring email links. Test invalid credentials, throttling and expired or reused links. Verify that sessions cannot expose another reader's data.
-- [ ] **2.3 Landing page.** Move the demo to `/guest`. At `/` show a hero, a cover or shelf showcase, three to four benefits, Sign Up, Try as Guest and a sign-in link. Enter the demo in one click. Explain what is temporary and what an account saves. Avoid blocking guest browsing.
+- [x] **2.3 Landing page.** Move the demo to `/guest`. At `/` show a hero, a cover or shelf showcase, three to four benefits, Sign Up, Try as Guest and a sign-in link. Enter the demo in one click. Explain what is temporary and what an account saves. Avoid blocking guest browsing.
 
 ## Phase 3 — Persistent libraries and shelf management
 
@@ -69,4 +69,6 @@ Phase 2.2 routes guests to `/login` and supports optional remembered sign-in. Fi
 
 Phase 2.2 verification covered 16 Rust HTTP tests on isolated PostgreSQL and three frontend tests. Browser checks included desktop and mobile sign-in, registration, logout, remembered sign-in, requesting a reset link and the invalid-link screen. A local database queue worker logged the reset email with `RUST_LOG=info`. External delivery still depends on provider configuration. See the [local mail instructions](../README.md#testing-password-reset-locally).
 
-Next, implement Phase 2.3. Move the sample library to `/guest`, update demo links and logout redirects, and give visitors a public landing page with one-click access to the demo, registration and sign-in. Preserve direct access to `/library` for signed-in readers.
+Phase 2.3 passed 17 Rust HTTP tests on isolated PostgreSQL, three frontend tests, formatting, Clippy, TypeScript, lint and the production build. Browser checks covered 320, 375, 768, 1024 and 1280 px layouts, one-click demo entry, the sign-in link, registration, switching between private and demo libraries, and signing out to `/`. The landing page uses a local illustration and loads no book records. The demo remains read-only and personal libraries start empty.
+
+Next, implement Phase 3.1. Add the book, shelf and library entry schema and models. Verify duplicate work prevention and same-owner shelf membership before building shelf actions.
