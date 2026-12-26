@@ -28,7 +28,7 @@ This checklist is the project plan and progress record. Work in order unless a u
 
 ## Phase 3 — Persistent libraries and shelf management
 
-- [ ] **3.1 Data model.** Add forward migrations and models for normalized books, shelves and library entries. Store source work and edition IDs, nullable ISBNs, contributors, cover, publisher, description, page count, genres and publication date. Uniquely constrain reader and work, index owner, shelf and sort keys, and enforce same-owner membership. Preserve a metadata snapshot.
+- [x] **3.1 Data model.** Add forward migrations and models for normalized books, shelves and library entries. Store source work and edition IDs, nullable ISBNs, contributors, cover, publisher, description, page count, genres and publication date. Uniquely constrain reader and work, index owner, shelf and sort keys, and enforce same-owner membership. Preserve a metadata snapshot.
 - [ ] **3.2 Shelf actions.** Provision the three protected defaults. Create, rename, manually reorder and delete custom shelves. Confirm deletion and move affected entries to Want to Read in one transaction. Move books between shelves and refresh counts. Test ownership, empty states and concurrent changes.
 - [ ] **3.3 Overview.** Show totals, completions this year, a goal or a set-goal action, current reads, and five to eight previews per shelf with See all. Page larger shelves. Sort and filter by genre, author and rating on the server. Verify 100+ entries without loading the whole library per shelf.
 - [ ] **3.4 Guest changes.** Start with the fixture, isolate changes by session, and discard on expiry. Keep guest features aligned with each subsequent phase. Decide with the user how to handle saving guest edits at registration without copying unwanted sample books.
@@ -71,4 +71,10 @@ Phase 2.2 verification covered 16 Rust HTTP tests on isolated PostgreSQL and thr
 
 Phase 2.3 passed 17 Rust HTTP tests on isolated PostgreSQL, three frontend tests, formatting, Clippy, TypeScript, lint and the production build. Browser checks covered 320, 375, 768, 1024 and 1280 px layouts, one-click demo entry, the sign-in link, registration, switching between private and demo libraries, and signing out to `/`. The landing page uses a local illustration and loads no book records. The demo remains read-only and personal libraries start empty.
 
-Next, implement Phase 3.1. Add the book, shelf and library entry schema and models. Verify duplicate work prevention and same-owner shelf membership before building shelf actions.
+Phase 3.1 stores one shared book per known Open Library work. Work and edition IDs are independently unique when available. Books without identifiers can share a title. Publication dates retain the source precision, including year-only dates. Phase 4.2 will normalize provider identifiers before saving.
+
+`LibraryEntry::add` snapshots the selected book metadata. Each reader can save a book once, on one of their own shelves. PostgreSQL enforces ownership on inserts and moves and blocks deleting occupied shelves. The three default shelf kinds are unique per reader. Custom shelves have no default kind. Entry indexes support shelf browsing, date added (`created_at`), date finished, rating, and case-insensitive sorting by saved title or first contributor.
+
+Phase 3.1 passed 25 Rust tests on isolated PostgreSQL, including eight [library model tests](../tests/library_entries.rs), plus three frontend tests, formatting, Clippy, TypeScript, lint and the production build. Applying the three migrations over the previous schema preserved an existing test reader. A second run found no pending migrations. The development database was unchanged. The private library UI still shows empty shelves.
+
+Next, implement Phase 3.2. Provision the three protected shelves for new and existing readers before adding shelf actions. Deleting a custom shelf must move its entries to the same reader's Want to Read shelf in one transaction.
