@@ -1,3 +1,4 @@
+pub mod catalog;
 pub mod entry_shelves;
 pub mod guest_library;
 pub mod landing;

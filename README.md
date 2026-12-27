@@ -2,9 +2,19 @@
 
 Bookshelf is a personal reading tracker built with Laravel for Rust, Inertia, React and PostgreSQL. See the [project specification and implementation checklist](docs/project-specification.md) for the current phase, design decisions, remaining tasks and verification steps.
 
-With dependencies installed and the local database configured and migrated, run `laravel dev` and visit [Bookshelf](http://localhost:8000). Choose **Try as Guest** to open [the demo library](http://localhost:8000/guest) and browse 45 read-only sample books from the Frontend Mentor Bookshelf challenge, with covers from Open Library.
+With dependencies installed and the local database configured and migrated, run `laravel dev` and visit [Bookshelf](http://localhost:8000). Choose **Try as Guest** to open [the demo library](http://localhost:8000/guest) with 45 sample books from the Frontend Mentor Bookshelf challenge and covers from Open Library.
+
+In the demo, manage custom shelves, move books and edit the 2026 reading goal from Overview. Changes survive a refresh and expire with the session (`SESSION_LIFETIME` defaults to 120 minutes of inactivity). New accounts start empty. Demo edits never transfer to a private library.
 
 [Register](http://localhost:8000/register) or [sign in](http://localhost:8000/login) to open your [private library](http://localhost:8000/library). Choose **Remember me** on a trusted device to stay signed in after the session expires. The demo library stays separate from your account.
+
+## Searching for books
+
+Use **Search saved books** to look through your shelves by title, author, ISBN or note. The demo updates as you type. In a private library, press Enter to search all your saved books.
+
+Choose **Search catalog** (**Catalog** on small screens) to search [Open Library](https://openlibrary.org/dev/docs/api/search) by title, author or ISBN. The catalog opens over the current library and shows up to 24 books at a time. Only submitted catalog queries go to Open Library. Adding results to a shelf comes in Phase 4.2.
+
+The server caches successful searches for 15 minutes and allows one new provider request per second across readers sharing the same cache. Keep a shared cache store such as the default database in production. Set `OPEN_LIBRARY_CONTACT` to a public contact email for the application's User-Agent before regular use. See [Open Library’s usage guidelines](https://openlibrary.org/developers/api).
 
 ## Testing password reset locally
 

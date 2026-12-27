@@ -5,7 +5,7 @@ export default function Register() {
     return (
         <AuthCard
             title="Create your account"
-            description="Your private library starts empty. The sample books stay in the demo."
+            description="Your private library starts empty. Sample books, shelves and goal changes stay in the demo."
             footer={
                 <>
                     Already have an account?{' '}

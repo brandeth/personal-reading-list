@@ -1,7 +1,7 @@
 import { Form, Link } from '@inertiajs/react';
 import { ArrowRight, BookOpen, LibraryBig, Target, X } from 'lucide-react';
 import { useRef, useState } from 'react';
-import { type Book, type Shelf, shelfUrl } from '../library';
+import { type Book, type Shelf, type LibraryRoutes } from '../library';
 import { BookCover } from './BookCover';
 
 export interface Overview {
@@ -10,7 +10,7 @@ export interface Overview {
     target: number | null;
 }
 
-function YearlyGoal({ year, finished, target }: Overview) {
+function YearlyGoal({ year, finished, target, routes }: Overview & { routes: LibraryRoutes }) {
     const dialog = useRef<HTMLDialogElement>(null);
     const [editing, setEditing] = useState(false);
     const action = target ? 'Edit goal' : 'Set a goal';
@@ -70,7 +70,7 @@ function YearlyGoal({ year, finished, target }: Overview) {
                 </div>
                 {editing && (
                     <Form
-                        action="/reading-goal"
+                        action={routes.prefix + '/reading-goal'}
                         method="put"
                         options={{ preserveScroll: true }}
                         onSuccess={() => dialog.current?.close()}
@@ -113,13 +113,14 @@ function YearlyGoal({ year, finished, target }: Overview) {
 }
 
 interface Props {
+    routes: LibraryRoutes;
     overview: Overview;
     shelves: Shelf[];
     books: Book[];
     open: (book: Book) => void;
 }
 
-export function LibraryOverview({ overview, shelves, books, open }: Props) {
+export function LibraryOverview({ routes, overview, shelves, books, open }: Props) {
     const total = shelves.reduce((sum, shelf) => sum + shelf.count, 0);
     const previews = new Map<number, Book[]>();
     for (const book of books) {
@@ -133,9 +134,9 @@ export function LibraryOverview({ overview, shelves, books, open }: Props) {
     return (
         <>
             <div className="mb-6 flex flex-wrap items-center justify-between gap-x-3">
-                <h1 className="font-serif text-[28px] font-bold">My library</h1>
+                <h1 className="font-serif text-[28px] font-bold">{routes.prefix ? 'Demo library' : 'My library'}</h1>
                 <Link
-                    href={shelfUrl()}
+                    href={routes.shelf()}
                     className="flex min-h-11 items-center gap-2 text-sm font-semibold text-strong hover:underline"
                 >
                     Browse all books <ArrowRight size={16} aria-hidden="true" />
@@ -154,7 +155,7 @@ export function LibraryOverview({ overview, shelves, books, open }: Props) {
                         <p className="font-serif text-3xl font-semibold">{count}</p>
                     </div>
                 ))}
-                <YearlyGoal {...overview} />
+                <YearlyGoal {...overview} routes={routes} />
             </div>
             {!total && (
                 <section className="mb-6 rounded-xl bg-tint p-5">
@@ -179,7 +180,7 @@ export function LibraryOverview({ overview, shelves, books, open }: Props) {
                                 <span className="ml-1 font-sans text-sm font-normal text-muted">{shelf.count}</span>
                             </h2>
                             <Link
-                                href={shelfUrl(shelf.id)}
+                                href={routes.shelf(shelf.id)}
                                 aria-label={'See all books on ' + shelf.name}
                                 className="flex min-h-11 shrink-0 items-center gap-1.5 text-sm font-semibold text-strong hover:underline"
                             >
@@ -203,6 +204,11 @@ export function LibraryOverview({ overview, shelves, books, open }: Props) {
                                             <span className="mt-1 block truncate text-xs text-secondary">
                                                 {book.author}
                                             </span>
+                                            {book.progress !== null && (
+                                                <span className="mt-1 block text-xs font-medium text-strong">
+                                                    {book.progress}% complete
+                                                </span>
+                                            )}
                                         </button>
                                     </li>
                                 ))}

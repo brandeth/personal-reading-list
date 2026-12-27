@@ -8,7 +8,7 @@ export function BookCover({
     large = false,
     preview = false,
 }: {
-    book: Book;
+    book: Pick<Book, 'id' | 'title' | 'author' | 'coverUrl'>;
     large?: boolean;
     preview?: boolean;
 }) {

@@ -66,8 +66,8 @@ export default function Landing({ signedIn }: { signedIn: boolean }) {
                         </div>
                         <p className="mx-auto mt-4 max-w-sm text-sm leading-relaxed text-muted lg:mx-0">
                             {signedIn
-                                ? 'The 45 sample books stay separate from your library.'
-                                : 'Explore 45 sample books in a temporary demo. Sign up to keep a private library across devices.'}
+                                ? 'Try changes with 45 sample books. Your private library stays separate.'
+                                : 'Organize 45 sample books for this session. Sign up for an empty private library you can use across devices.'}
                         </p>
                     </div>
                     <img

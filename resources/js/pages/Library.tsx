@@ -1,4 +1,4 @@
-import { Form, Head, Link } from '@inertiajs/react';
+import { Form, Head, Link, usePage } from '@inertiajs/react';
 import {
     ArrowUpDown,
     Book,
@@ -15,6 +15,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { BookCover } from '../components/BookCover';
+import { CatalogSearch } from '../components/CatalogSearch';
 import { LibraryOverview, type Overview } from '../components/LibraryOverview';
 import { ShelfFilters, ShelfPages } from '../components/ShelfBrowsing';
 import { ShelfManager } from '../components/ShelfManager';
@@ -23,7 +24,9 @@ import {
     type Listing,
     type Shelf,
     shelfBooks,
-    shelfUrl,
+    guestView,
+    libraryRoutes,
+    type LibraryRoutes,
     sortOptions,
     visibleBooks,
 } from '../library';
@@ -33,20 +36,13 @@ interface Props {
     goal?: { year: number; target: number };
     readerName?: string;
     signedIn?: boolean;
-    shelves?: Shelf[];
+    shelves: Shelf[];
     overview?: Overview | null;
     listing?: Listing | null;
     activeShelf?: number | null;
 }
 
 const icons = { currently_reading: BookOpen, want_to_read: Bookmark, read: Check };
-const demoShelves = [
-    { name: 'All Books', icon: Book },
-    { name: 'Currently Reading', icon: BookOpen },
-    { name: 'Want to Read', icon: Bookmark },
-    { name: 'Read', icon: Check },
-    { name: 'Favorites', icon: Star },
-];
 
 function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
     return (
@@ -70,19 +66,17 @@ function Sidebar({
     shelves,
     activeShelf,
     overview,
-    active,
-    select,
+    searching,
+    routes,
     close,
-}: Props & { active: string; select: (shelf: string) => void; close?: () => void }) {
+}: Props & { searching: boolean; routes: LibraryRoutes; close?: () => void }) {
     const [filter, setFilter] = useState('');
     const matches = (name: string) => name.toLowerCase().includes(filter.trim().toLowerCase());
-    const personal =
-        shelves &&
-        [
-            { id: null, name: 'All Books', count: shelves.reduce((total, s) => total + s.count, 0), icon: Book },
-            ...shelves.map((s) => ({ ...s, icon: s.kind ? icons[s.kind] : LibraryBig })),
-        ].filter((s) => matches(s.name));
-    const demo = demoShelves.filter((s) => matches(s.name));
+    const rows = [
+        { id: null, name: 'All Books', count: shelves.reduce((total, s) => total + s.count, 0), icon: Book },
+        ...shelves.map((s) => ({ ...s, icon: s.kind ? icons[s.kind] : s.name === 'Favorites' ? Star : LibraryBig })),
+    ].filter((s) => matches(s.name));
+
     const row =
         'flex min-h-11 w-full items-center gap-2.5 border-l-[3px] border-transparent px-5 text-left text-sm hover:bg-track focus-visible:-outline-offset-3 aria-[current=page]:border-accent aria-[current=page]:bg-tint aria-[current=page]:font-semibold aria-[current=page]:text-strong md:min-h-9';
 
@@ -108,61 +102,39 @@ function Sidebar({
             </div>
             <nav aria-label="Library shelves" className="my-5 flex flex-col">
                 <p className="mb-1.5 px-5 text-[11px] font-bold tracking-wide text-muted uppercase">Library</p>
-                {shelves && (
+                <Link
+                    href={routes.overview}
+                    className={row}
+                    aria-current={!searching && overview ? 'page' : undefined}
+                    onClick={() => {
+                        setFilter('');
+                        close?.();
+                    }}
+                >
+                    <LayoutDashboard size={18} aria-hidden="true" /> Overview
+                </Link>
+                {rows.map(({ id, name, icon: Icon, count }) => (
                     <Link
-                        href="/library"
-                        className={row}
-                        aria-current={overview ? 'page' : undefined}
+                        key={id ?? 'all'}
+                        href={routes.shelf(id)}
+                        aria-current={!searching && !overview && activeShelf === id ? 'page' : undefined}
                         onClick={() => {
                             setFilter('');
                             close?.();
                         }}
+                        className={row}
                     >
-                        <LayoutDashboard size={18} aria-hidden="true" /> Overview
+                        <Icon size={18} className="shrink-0" aria-hidden="true" />
+                        <span className="wrap-anywhere">{name}</span>
+                        <span className="ml-auto text-xs">{count}</span>
                     </Link>
-                )}
-                {personal
-                    ? personal.map(({ id, name, icon: Icon, count }) => (
-                          <Link
-                              key={id ?? 'all'}
-                              href={shelfUrl(id)}
-                              aria-current={!overview && activeShelf === id ? 'page' : undefined}
-                              onClick={() => {
-                                  setFilter('');
-                                  close?.();
-                              }}
-                              className={row}
-                          >
-                              <Icon size={18} className="shrink-0" aria-hidden="true" />
-                              <span className="wrap-anywhere">{name}</span>
-                              <span className="ml-auto text-xs">{count}</span>
-                          </Link>
-                      ))
-                    : demo.map(({ name, icon: Icon }) => (
-                          <button
-                              key={name}
-                              aria-current={active === name ? 'page' : undefined}
-                              onClick={() => {
-                                  select(name);
-                                  setFilter('');
-                              }}
-                              className={row}
-                          >
-                              <Icon size={18} aria-hidden="true" />
-                              {name}
-                              <span className="ml-auto text-xs">
-                                  {name === 'All Books'
-                                      ? books.length
-                                      : books.filter((book) => book.shelf === name).length}
-                              </span>
-                          </button>
-                      ))}
-                {!(personal ?? demo).length && (
+                ))}
+                {!rows.length && (
                     <p role="status" className="px-5 text-sm">
                         No matching shelves. Try a shorter name.
                     </p>
                 )}
-                {shelves && <ShelfManager shelves={shelves} />}
+                <ShelfManager shelves={shelves} routes={routes} />
             </nav>
             {goal && <ReadingGoal goal={goal} books={books} />}
         </div>
@@ -171,7 +143,7 @@ function Sidebar({
 
 function ReadingGoal({ books, goal }: { books: LibraryBook[]; goal: NonNullable<Props['goal']> }) {
     const finished = books.filter((book) => book.finished?.startsWith(goal.year + '-')).length;
-    const percent = Math.round((finished / goal.target) * 100);
+    const percent = Math.min(100, Math.round((finished / goal.target) * 100));
     return (
         <section aria-label="Reading goal" className="mt-auto border-t border-rule px-5 pt-4 pb-9">
             <h2 className="text-[11px] font-bold tracking-wide text-muted uppercase">Reading goal</h2>
@@ -184,11 +156,12 @@ function ReadingGoal({ books, goal }: { books: LibraryBook[]; goal: NonNullable<
             <progress
                 className="reading-bar"
                 aria-label={goal.year + ' reading goal'}
-                value={finished}
+                value={Math.min(finished, goal.target)}
                 max={goal.target}
             />
             <p className="mt-1.5 text-xs">
-                {percent}% complete · {goal.target - finished} books to go
+                {percent}% complete ·{' '}
+                {finished >= goal.target ? 'Goal reached' : goal.target - finished + ' books to go'}
             </p>
         </section>
     );
@@ -246,10 +219,12 @@ function BookCard({ book, open }: { book: LibraryBook; open: () => void }) {
 function BookDetails({
     book,
     shelves,
+    routes,
     onMoveResult,
 }: {
     book: LibraryBook;
-    shelves?: Shelf[];
+    shelves: Shelf[];
+    routes: LibraryRoutes;
     onMoveResult: (message: string) => void;
 }) {
     const isbn = book.isbn13 ?? book.isbn10;
@@ -277,51 +252,49 @@ function BookDetails({
                     {book.progress !== null && <Progress value={book.progress} title={book.title} />}
                 </div>
             </div>
-            {shelves && (
-                <Form
-                    action={'/entries/' + book.id + '/shelf'}
-                    method="patch"
-                    options={{ preserveScroll: true }}
-                    onSuccess={() => onMoveResult(book.title + ' moved.')}
-                    onError={(errors) => onMoveResult(errors.shelf_id || 'Could not move this book. Please try again.')}
-                    className="mt-5"
-                >
-                    {({ processing }) => (
-                        <>
-                            <input type="hidden" name="from_shelf_id" value={book.shelfId} />
-                            <label htmlFor="destination" className="text-sm font-medium">
-                                Move to shelf
-                            </label>
-                            <div className="mt-1 flex flex-wrap gap-2 text-sm">
-                                <select
-                                    id="destination"
-                                    name="shelf_id"
-                                    required
-                                    defaultValue=""
-                                    className="min-h-11 min-w-0 flex-1 basis-40 rounded-lg border border-edge bg-white px-2"
-                                >
-                                    <option value="" disabled>
-                                        Choose a shelf
-                                    </option>
-                                    {shelves
-                                        .filter((s) => s.id !== book.shelfId)
-                                        .map((s) => (
-                                            <option key={s.id} value={s.id}>
-                                                {s.name}
-                                            </option>
-                                        ))}
-                                </select>
-                                <button
-                                    disabled={processing}
-                                    className="min-h-11 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-strong"
-                                >
-                                    Move book
-                                </button>
-                            </div>
-                        </>
-                    )}
-                </Form>
-            )}
+            <Form
+                action={routes.prefix + '/entries/' + book.id + '/shelf'}
+                method="patch"
+                options={{ preserveScroll: true }}
+                onSuccess={() => onMoveResult(book.title + ' moved.')}
+                onError={(errors) => onMoveResult(errors.shelf_id || 'Could not move this book. Please try again.')}
+                className="mt-5"
+            >
+                {({ processing }) => (
+                    <>
+                        <input type="hidden" name="from_shelf_id" value={book.shelfId} />
+                        <label htmlFor="destination" className="text-sm font-medium">
+                            Move to shelf
+                        </label>
+                        <div className="mt-1 flex flex-wrap gap-2 text-sm">
+                            <select
+                                id="destination"
+                                name="shelf_id"
+                                required
+                                defaultValue=""
+                                className="min-h-11 min-w-0 flex-1 basis-40 rounded-lg border border-edge bg-white px-2"
+                            >
+                                <option value="" disabled>
+                                    Choose a shelf
+                                </option>
+                                {shelves
+                                    .filter((s) => s.id !== book.shelfId)
+                                    .map((s) => (
+                                        <option key={s.id} value={s.id}>
+                                            {s.name}
+                                        </option>
+                                    ))}
+                            </select>
+                            <button
+                                disabled={processing}
+                                className="min-h-11 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-strong"
+                            >
+                                Move book
+                            </button>
+                        </div>
+                    </>
+                )}
+            </Form>
             {book.description && <p className="mt-6 font-serif leading-relaxed">{book.description}</p>}
             <dl className="my-5 divide-y divide-rule text-sm">
                 {fields.map(
@@ -352,20 +325,27 @@ function BookDetails({
     );
 }
 
-export default function Library({ books, goal, readerName, signedIn, shelves, activeShelf, overview, listing }: Props) {
-    const [demoShelf, setDemoShelf] = useState('Currently Reading');
-    const shelf = shelves ? (shelves.find((s) => s.id === activeShelf)?.name ?? 'All Books') : demoShelf;
+export default function Library(props: Props) {
+    const { books, goal, readerName, signedIn, shelves } = props;
+    const { url } = usePage();
+    const routes = libraryRoutes(!!goal);
+    const view = goal ? guestView(books, shelves, url, goal) : props;
+    const { activeShelf } = view;
+    const shelf = shelves.find((s) => s.id === activeShelf)?.name ?? 'All Books';
     const [notice, setNotice] = useState('');
     const [query, setQuery] = useState('');
     const [sort, setSort] = useState<keyof typeof sortOptions>('Recent');
     const [selected, setSelected] = useState<LibraryBook | null>(null);
     const drawer = useRef<HTMLDialogElement>(null);
     const details = useRef<HTMLDialogElement>(null);
-    const results = shelves ? shelfBooks(books, shelves) : visibleBooks(books, shelf, query, sort);
-    const hasBooks = shelves?.some((s) => s.count > 0);
+    const searching = !!goal && !!query.trim();
+    const overview = searching ? null : view.overview;
+    const listing: Listing | null | undefined = searching ? null : view.listing;
+    const results = searching ? visibleBooks(books, shelf, query, sort) : shelfBooks(view.books, shelves);
+    const hasBooks = shelves.some((s) => s.count > 0);
     const count = listing?.total ?? results.length;
     const filtered = listing && (listing.genre || listing.author || listing.rating);
-    const heading = overview ? 'Overview' : query.trim() ? 'Search results' : shelf;
+    const heading = overview ? 'Overview' : searching || listing?.search ? 'Saved search results' : shelf;
     function openBook(book: LibraryBook) {
         setSelected(book);
         setNotice('');
@@ -378,13 +358,8 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
         shelves,
         activeShelf,
         overview,
-        active: query.trim() ? '' : shelf,
-        select: (name: string) => {
-            setQuery('');
-            setDemoShelf(name);
-            drawer.current?.close();
-            window.scrollTo(0, 0);
-        },
+        searching: searching || !!listing?.search,
+        routes,
     };
 
     return (
@@ -411,9 +386,48 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                 >
                     <Menu size={22} />
                 </button>
+                <div className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
+                    {readerName ? (
+                        <Form
+                            action="/library"
+                            method="get"
+                            options={{ preserveState: false }}
+                            className="flex items-center rounded-lg border border-edge bg-white pl-3 text-sm shadow-xs focus-within:ring-2 focus-within:ring-strong md:max-w-80"
+                        >
+                            <input type="hidden" name="shelf" value="all" />
+                            <input
+                                type="search"
+                                name="search"
+                                maxLength={200}
+                                aria-label="Search saved books"
+                                placeholder="Search saved books…"
+                                defaultValue={listing?.search ?? ''}
+                                className="min-w-0 flex-1 placeholder:text-muted focus-visible:outline-none"
+                            />
+                            <button
+                                aria-label="Search saved books"
+                                className="grid size-11 place-items-center text-strong md:size-9"
+                            >
+                                <Search size={16} aria-hidden="true" />
+                            </button>
+                        </Form>
+                    ) : (
+                        <div className="md:max-w-80">
+                            <SearchField
+                                label="Search saved books"
+                                value={query}
+                                onChange={(value) => {
+                                    setQuery(value);
+                                    window.scrollTo(0, 0);
+                                }}
+                            />
+                        </div>
+                    )}
+                </div>
+                <CatalogSearch />
                 {readerName ? (
                     <>
-                        <p className="min-w-0 flex-1 truncate text-sm font-medium">{readerName}</p>
+                        <p className="hidden max-w-40 truncate text-sm font-medium lg:block">{readerName}</p>
                         <Form action="/logout" method="post" options={{ preserveState: false }}>
                             {({ processing }) => (
                                 <button
@@ -427,16 +441,6 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                     </>
                 ) : (
                     <>
-                        <div className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full md:max-w-70">
-                            <SearchField
-                                label="Search books"
-                                value={query}
-                                onChange={(value) => {
-                                    setQuery(value);
-                                    window.scrollTo(0, 0);
-                                }}
-                            />
-                        </div>
                         {!signedIn && (
                             <Link
                                 href="/login"
@@ -455,11 +459,23 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                 )}
             </header>
             <main id="library" tabIndex={-1} className="mx-auto max-w-[76rem] p-4 focus:outline-none md:p-8">
+                {goal && (
+                    <p className="mb-4 rounded-lg bg-tint px-4 py-3 text-sm text-secondary">
+                        <strong className="text-strong">Demo library</strong> · Changes last for this session only.{' '}
+                        {signedIn ? 'Your private library stays separate.' : 'New accounts start empty.'}
+                    </p>
+                )}
                 <p role="status" className="mb-4 text-sm wrap-anywhere text-strong empty:mb-0">
                     {notice}
                 </p>
-                {overview && shelves ? (
-                    <LibraryOverview overview={overview} shelves={shelves} books={results} open={openBook} />
+                {overview ? (
+                    <LibraryOverview
+                        routes={routes}
+                        overview={overview}
+                        shelves={shelves}
+                        books={results}
+                        open={openBook}
+                    />
                 ) : (
                     <>
                         <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
@@ -469,6 +485,7 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                                 </h1>
                                 <span className="text-sm text-muted">
                                     {count} {count === 1 ? 'book' : 'books'}
+                                    {listing?.search && <span className="wrap-anywhere"> for “{listing.search}”</span>}
                                     {listing && listing.pages > 1 && (
                                         <span className="sr-only">
                                             , page {listing.page} of {listing.pages}
@@ -476,7 +493,15 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                                     )}
                                 </span>
                             </div>
-                            {!shelves && books.length > 0 && (
+                            {listing?.search && (
+                                <Link
+                                    href={routes.shelf()}
+                                    className="inline-flex min-h-11 items-center text-sm font-semibold text-strong underline"
+                                >
+                                    Clear search
+                                </Link>
+                            )}
+                            {searching && (
                                 <label className="relative flex min-h-11 items-center gap-1.5 rounded-lg border border-edge bg-white px-3 text-[13px] text-secondary shadow-xs focus-within:ring-2 focus-within:ring-strong md:min-h-8">
                                     <ArrowUpDown size={15} aria-hidden="true" /> Sort by: {sort}
                                     <select
@@ -493,7 +518,7 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                             )}
                         </div>
                         {listing && (count > 0 || filtered) ? (
-                            <ShelfFilters listing={listing} shelf={activeShelf} />
+                            <ShelfFilters routes={routes} listing={listing} shelf={activeShelf} />
                         ) : null}
                         {results.length > 0 ? (
                             <ul className="book-grid">
@@ -505,13 +530,13 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                             <div className="py-12 text-center" role="status">
                                 <h2 className="font-serif text-xl font-semibold">No books match these filters</h2>
                                 <Link
-                                    href={shelfUrl(activeShelf)}
+                                    href={routes.shelf(activeShelf)}
                                     className="mt-3 inline-flex min-h-11 items-center font-semibold text-strong underline"
                                 >
                                     Clear filters
                                 </Link>
                             </div>
-                        ) : !books.length ? (
+                        ) : !searching && !listing?.search ? (
                             <section className="flex min-h-80 flex-col items-center justify-center rounded-xl border border-rule bg-white px-6 py-12 text-center shadow-card">
                                 <div className="mb-5 rounded-full bg-tint p-4 text-strong">
                                     <LibraryBig size={36} strokeWidth={1.5} aria-hidden="true" />
@@ -525,7 +550,7 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                                             Open a book in All Books and use “Move to shelf” to place it here.
                                         </p>
                                         <Link
-                                            href={shelfUrl()}
+                                            href={routes.shelf()}
                                             className="mt-4 flex min-h-11 items-center font-semibold text-strong underline"
                                         >
                                             View all books
@@ -550,15 +575,17 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                             <div className="py-12 text-center">
                                 <h2 className="font-serif text-xl font-semibold">No books found</h2>
                                 <p className="mt-2 text-secondary">Check the spelling or try an author’s name.</p>
-                                <button
-                                    className="mt-3 min-h-11 font-semibold text-strong underline"
-                                    onClick={() => setQuery('')}
-                                >
-                                    Clear search
-                                </button>
+                                {searching && (
+                                    <button
+                                        className="mt-3 min-h-11 font-semibold text-strong underline"
+                                        onClick={() => setQuery('')}
+                                    >
+                                        Clear search
+                                    </button>
+                                )}
                             </div>
                         )}
-                        {listing && <ShelfPages shelf={activeShelf} listing={listing} />}
+                        {listing && <ShelfPages routes={routes} shelf={activeShelf} listing={listing} />}
                     </>
                 )}
             </main>
@@ -578,6 +605,7 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                 {selected && (
                     <BookDetails
                         book={selected}
+                        routes={routes}
                         shelves={shelves}
                         onMoveResult={(message) => {
                             details.current?.close();
