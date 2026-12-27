@@ -31,6 +31,7 @@ async fn registration_opens_a_private_library_until_logout(app: Application) -> 
     assert!(laravel::hash::check("reading-list-2026", &user.password).await);
     assert!(user.email_verified_at.is_none());
     signup.assert_authenticated_as(&user);
+    assert_eq!(user.shelves().count().await?, 3);
 
     let library = app.get("/library").with_cookies_from(&signup).await;
     library

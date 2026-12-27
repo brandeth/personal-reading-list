@@ -1,6 +1,21 @@
 import { expect, test } from 'vite-plus/test';
 import books from '../../database/seeders/guest-books.json';
-import { visibleBooks } from './library';
+import { shelfBooks, visibleBooks } from './library';
+
+test('private books use current shelf names and retain server order for same-day additions', () => {
+    const entries = [
+        { ...books[0], id: 12, shelfId: 42, title: 'West', added: '2026-06-01' },
+        { ...books[1], id: 11, shelfId: 77, title: 'East', added: '2026-06-01' },
+    ];
+    const shelves = [
+        { id: 77, name: 'Monthly reads', kind: null, count: 1 },
+        { id: 42, name: 'Book club', kind: null, count: 1 },
+    ];
+    expect(shelfBooks(entries, shelves, 'Recent').map((book) => book.shelf)).toEqual(['Book club', 'Monthly reads']);
+    expect(shelfBooks(entries, shelves, 'Title').map((book) => book.id)).toEqual([11, 12]);
+    shelves[1].name = 'Revisit';
+    expect(shelfBooks(entries, shelves, 'Recent')[0].shelf).toBe('Revisit');
+});
 
 test('the guest shelves match the preview and cover the whole collection', () => {
     const reading = visibleBooks(books, 'Currently Reading', '', 'Recent');
