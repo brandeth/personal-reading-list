@@ -1,9 +1,32 @@
 import { Form, Head, Link } from '@inertiajs/react';
-import { ArrowUpDown, Book, Bookmark, BookOpen, Check, LibraryBig, LogOut, Menu, Search, Star, X } from 'lucide-react';
+import {
+    ArrowUpDown,
+    Book,
+    Bookmark,
+    BookOpen,
+    Check,
+    LayoutDashboard,
+    LibraryBig,
+    LogOut,
+    Menu,
+    Search,
+    Star,
+    X,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { BookCover } from '../components/BookCover';
+import { LibraryOverview, type Overview } from '../components/LibraryOverview';
+import { ShelfFilters, ShelfPages } from '../components/ShelfBrowsing';
 import { ShelfManager } from '../components/ShelfManager';
-import { type Book as LibraryBook, type Shelf, shelfBooks, sortOptions, visibleBooks } from '../library';
+import {
+    type Book as LibraryBook,
+    type Listing,
+    type Shelf,
+    shelfBooks,
+    shelfUrl,
+    sortOptions,
+    visibleBooks,
+} from '../library';
 
 interface Props {
     books: LibraryBook[];
@@ -11,6 +34,8 @@ interface Props {
     readerName?: string;
     signedIn?: boolean;
     shelves?: Shelf[];
+    overview?: Overview | null;
+    listing?: Listing | null;
     activeShelf?: number | null;
 }
 
@@ -44,6 +69,7 @@ function Sidebar({
     goal,
     shelves,
     activeShelf,
+    overview,
     active,
     select,
     close,
@@ -82,12 +108,25 @@ function Sidebar({
             </div>
             <nav aria-label="Library shelves" className="my-5 flex flex-col">
                 <p className="mb-1.5 px-5 text-[11px] font-bold tracking-wide text-muted uppercase">Library</p>
+                {shelves && (
+                    <Link
+                        href="/library"
+                        className={row}
+                        aria-current={overview ? 'page' : undefined}
+                        onClick={() => {
+                            setFilter('');
+                            close?.();
+                        }}
+                    >
+                        <LayoutDashboard size={18} aria-hidden="true" /> Overview
+                    </Link>
+                )}
                 {personal
                     ? personal.map(({ id, name, icon: Icon, count }) => (
                           <Link
                               key={id ?? 'all'}
-                              href={id ? '/library?shelf=' + id : '/library'}
-                              aria-current={activeShelf === id ? 'page' : undefined}
+                              href={shelfUrl(id)}
+                              aria-current={!overview && activeShelf === id ? 'page' : undefined}
                               onClick={() => {
                                   setFilter('');
                                   close?.();
@@ -313,7 +352,7 @@ function BookDetails({
     );
 }
 
-export default function Library({ books, goal, readerName, signedIn, shelves, activeShelf }: Props) {
+export default function Library({ books, goal, readerName, signedIn, shelves, activeShelf, overview, listing }: Props) {
     const [demoShelf, setDemoShelf] = useState('Currently Reading');
     const shelf = shelves ? (shelves.find((s) => s.id === activeShelf)?.name ?? 'All Books') : demoShelf;
     const [notice, setNotice] = useState('');
@@ -322,14 +361,23 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
     const [selected, setSelected] = useState<LibraryBook | null>(null);
     const drawer = useRef<HTMLDialogElement>(null);
     const details = useRef<HTMLDialogElement>(null);
-    const results = shelves ? shelfBooks(books, shelves, sort) : visibleBooks(books, shelf, query, sort);
+    const results = shelves ? shelfBooks(books, shelves) : visibleBooks(books, shelf, query, sort);
     const hasBooks = shelves?.some((s) => s.count > 0);
-    const heading = query.trim() ? 'Search results' : shelf;
+    const count = listing?.total ?? results.length;
+    const filtered = listing && (listing.genre || listing.author || listing.rating);
+    const heading = overview ? 'Overview' : query.trim() ? 'Search results' : shelf;
+    function openBook(book: LibraryBook) {
+        setSelected(book);
+        setNotice('');
+        details.current?.showModal();
+    }
+
     const sidebar = {
         books,
         goal,
         shelves,
         activeShelf,
+        overview,
         active: query.trim() ? '' : shelf,
         select: (name: string) => {
             setQuery('');
@@ -407,94 +455,111 @@ export default function Library({ books, goal, readerName, signedIn, shelves, ac
                 )}
             </header>
             <main id="library" tabIndex={-1} className="mx-auto max-w-[76rem] p-4 focus:outline-none md:p-8">
-                <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
-                    <div className="flex flex-wrap items-baseline gap-2.5" aria-live="polite">
-                        <h1 className="font-serif text-2xl leading-tight font-bold wrap-anywhere sm:text-[28px]">
-                            {heading}
-                        </h1>
-                        <span className="text-sm text-muted">
-                            {results.length} {results.length === 1 ? 'book' : 'books'}
-                        </span>
-                    </div>
-                    {books.length > 0 && (
-                        <label className="relative flex min-h-11 items-center gap-1.5 rounded-lg border border-edge bg-white px-3 text-[13px] text-secondary shadow-xs focus-within:ring-2 focus-within:ring-strong md:min-h-8">
-                            <ArrowUpDown size={15} aria-hidden="true" /> Sort by: {sort}
-                            <select
-                                aria-label="Sort books by"
-                                value={sort}
-                                onChange={(event) => setSort(event.target.value as keyof typeof sortOptions)}
-                                className="absolute inset-0 size-full opacity-0"
-                            >
-                                {Object.keys(sortOptions).map((option) => (
-                                    <option key={option}>{option}</option>
-                                ))}
-                            </select>
-                        </label>
-                    )}
-                </div>
                 <p role="status" className="mb-4 text-sm wrap-anywhere text-strong empty:mb-0">
                     {notice}
                 </p>
-                {results.length > 0 ? (
-                    <ul className="book-grid">
-                        {results.map((book) => (
-                            <BookCard
-                                key={book.id}
-                                book={book}
-                                open={() => {
-                                    setSelected(book);
-                                    setNotice('');
-                                    details.current?.showModal();
-                                }}
-                            />
-                        ))}
-                    </ul>
-                ) : !books.length ? (
-                    <section className="flex min-h-80 flex-col items-center justify-center rounded-xl border border-rule bg-white px-6 py-12 text-center shadow-card">
-                        <div className="mb-5 rounded-full bg-tint p-4 text-strong">
-                            <LibraryBig size={36} strokeWidth={1.5} aria-hidden="true" />
-                        </div>
-                        <h2 className="font-serif text-2xl font-semibold">
-                            {shelf === 'All Books' ? 'Your library is empty' : 'This shelf is empty'}
-                        </h2>
-                        {hasBooks ? (
-                            <>
-                                <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
-                                    Open a book in All Books and use “Move to shelf” to place it here.
-                                </p>
-                                <Link
-                                    href="/library"
-                                    className="mt-4 flex min-h-11 items-center font-semibold text-strong underline"
-                                >
-                                    View all books
-                                </Link>
-                            </>
-                        ) : (
-                            <>
-                                <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
-                                    Your shelves are private. Explore the demo to see how books, notes and reading
-                                    progress look together.
-                                </p>
-                                <Link
-                                    href="/guest"
-                                    className="mt-5 flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-strong"
-                                >
-                                    <BookOpen size={17} aria-hidden="true" /> Browse the demo library
-                                </Link>
-                            </>
-                        )}
-                    </section>
+                {overview && shelves ? (
+                    <LibraryOverview overview={overview} shelves={shelves} books={results} open={openBook} />
                 ) : (
-                    <div className="py-12 text-center">
-                        <h2 className="font-serif text-xl font-semibold">No books found</h2>
-                        <p className="mt-2 text-secondary">Check the spelling or try an author’s name.</p>
-                        <button
-                            className="mt-3 min-h-11 font-semibold text-strong underline"
-                            onClick={() => setQuery('')}
-                        >
-                            Clear search
-                        </button>
-                    </div>
+                    <>
+                        <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
+                            <div className="flex flex-wrap items-baseline gap-2.5" aria-live="polite">
+                                <h1 className="font-serif text-2xl leading-tight font-bold wrap-anywhere sm:text-[28px]">
+                                    {heading}
+                                </h1>
+                                <span className="text-sm text-muted">
+                                    {count} {count === 1 ? 'book' : 'books'}
+                                    {listing && listing.pages > 1 && (
+                                        <span className="sr-only">
+                                            , page {listing.page} of {listing.pages}
+                                        </span>
+                                    )}
+                                </span>
+                            </div>
+                            {!shelves && books.length > 0 && (
+                                <label className="relative flex min-h-11 items-center gap-1.5 rounded-lg border border-edge bg-white px-3 text-[13px] text-secondary shadow-xs focus-within:ring-2 focus-within:ring-strong md:min-h-8">
+                                    <ArrowUpDown size={15} aria-hidden="true" /> Sort by: {sort}
+                                    <select
+                                        aria-label="Sort books by"
+                                        value={sort}
+                                        onChange={(event) => setSort(event.target.value as keyof typeof sortOptions)}
+                                        className="absolute inset-0 size-full opacity-0"
+                                    >
+                                        {Object.keys(sortOptions).map((option) => (
+                                            <option key={option}>{option}</option>
+                                        ))}
+                                    </select>
+                                </label>
+                            )}
+                        </div>
+                        {listing && (count > 0 || filtered) ? (
+                            <ShelfFilters listing={listing} shelf={activeShelf} />
+                        ) : null}
+                        {results.length > 0 ? (
+                            <ul className="book-grid">
+                                {results.map((book) => (
+                                    <BookCard key={book.id} book={book} open={() => openBook(book)} />
+                                ))}
+                            </ul>
+                        ) : filtered ? (
+                            <div className="py-12 text-center" role="status">
+                                <h2 className="font-serif text-xl font-semibold">No books match these filters</h2>
+                                <Link
+                                    href={shelfUrl(activeShelf)}
+                                    className="mt-3 inline-flex min-h-11 items-center font-semibold text-strong underline"
+                                >
+                                    Clear filters
+                                </Link>
+                            </div>
+                        ) : !books.length ? (
+                            <section className="flex min-h-80 flex-col items-center justify-center rounded-xl border border-rule bg-white px-6 py-12 text-center shadow-card">
+                                <div className="mb-5 rounded-full bg-tint p-4 text-strong">
+                                    <LibraryBig size={36} strokeWidth={1.5} aria-hidden="true" />
+                                </div>
+                                <h2 className="font-serif text-2xl font-semibold">
+                                    {shelf === 'All Books' ? 'Your library is empty' : 'This shelf is empty'}
+                                </h2>
+                                {hasBooks ? (
+                                    <>
+                                        <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
+                                            Open a book in All Books and use “Move to shelf” to place it here.
+                                        </p>
+                                        <Link
+                                            href={shelfUrl()}
+                                            className="mt-4 flex min-h-11 items-center font-semibold text-strong underline"
+                                        >
+                                            View all books
+                                        </Link>
+                                    </>
+                                ) : (
+                                    <>
+                                        <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
+                                            Your shelves are private. Explore the demo to see how books, notes and
+                                            reading progress look together.
+                                        </p>
+                                        <Link
+                                            href="/guest"
+                                            className="mt-5 flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-strong"
+                                        >
+                                            <BookOpen size={17} aria-hidden="true" /> Browse the demo library
+                                        </Link>
+                                    </>
+                                )}
+                            </section>
+                        ) : (
+                            <div className="py-12 text-center">
+                                <h2 className="font-serif text-xl font-semibold">No books found</h2>
+                                <p className="mt-2 text-secondary">Check the spelling or try an author’s name.</p>
+                                <button
+                                    className="mt-3 min-h-11 font-semibold text-strong underline"
+                                    onClick={() => setQuery('')}
+                                >
+                                    Clear search
+                                </button>
+                            </div>
+                        )}
+                        {listing && <ShelfPages shelf={activeShelf} listing={listing} />}
+                    </>
                 )}
             </main>
             <dialog

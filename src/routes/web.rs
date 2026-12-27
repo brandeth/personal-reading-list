@@ -3,8 +3,8 @@ use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
 use crate::http::handlers::{
-    entry_shelves, guest_library, landing, library, password_reset_links, passwords, registration, sessions,
-    shelf_order, shelves,
+    entry_shelves, guest_library, landing, library, password_reset_links, passwords, reading_goals, registration,
+    sessions, shelf_order, shelves,
 };
 
 pub fn routes(route: &mut Router) {
@@ -32,6 +32,7 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(Authenticate).group(|route| {
         route.get("/library", library::index);
+        route.put("/reading-goal", reading_goals::update);
         route.post("/shelves", shelves::store);
         route.patch("/shelves/{id}", shelves::update);
         route.delete("/shelves/{id}", shelves::destroy);

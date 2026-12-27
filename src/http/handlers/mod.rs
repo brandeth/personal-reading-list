@@ -4,6 +4,7 @@ pub mod landing;
 pub mod library;
 pub mod password_reset_links;
 pub mod passwords;
+pub mod reading_goals;
 pub mod registration;
 pub mod sessions;
 pub mod shelf_order;
