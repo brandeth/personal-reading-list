@@ -1,13 +1,13 @@
 import { Form, router } from '@inertiajs/react';
 import { ArrowDown, ArrowUp, ListOrdered, Pencil, Plus, Trash2, X } from 'lucide-react';
 import { useId, useRef, useState } from 'react';
-import type { Shelf } from '../library';
+import type { LibraryRoutes, Shelf } from '../library';
 
 const iconButton =
     'grid size-11 shrink-0 place-items-center rounded-lg hover:bg-linen aria-disabled:cursor-default aria-disabled:opacity-30 md:size-9';
 const primary = 'min-h-11 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-strong disabled:opacity-60';
 
-export function ShelfManager({ shelves }: { shelves: Shelf[] }) {
+export function ShelfManager({ shelves, routes }: { shelves: Shelf[]; routes: LibraryRoutes }) {
     const custom = shelves.filter((s) => !s.kind);
     const dialog = useRef<HTMLDialogElement>(null);
     const title = useId();
@@ -21,7 +21,7 @@ export function ShelfManager({ shelves }: { shelves: Shelf[] }) {
         if (busy || index < 0 || index + 1 >= custom.length) return;
         setMessage('');
         router.patch(
-            '/shelf-order',
+            routes.prefix + '/shelf-order',
             { first_id: custom[index].id, second_id: custom[index + 1].id },
             {
                 preserveScroll: true,
@@ -79,7 +79,7 @@ export function ShelfManager({ shelves }: { shelves: Shelf[] }) {
                 {open &&
                     (selected && editing?.deleting ? (
                         <Form
-                            action={'/shelves/' + selected.id}
+                            action={routes.prefix + '/shelves/' + selected.id}
                             method="delete"
                             onSuccess={() => {
                                 edit();
@@ -122,7 +122,7 @@ export function ShelfManager({ shelves }: { shelves: Shelf[] }) {
                     ) : (
                         <Form
                             key={selected?.id ?? 'new'}
-                            action={selected ? '/shelves/' + selected.id : '/shelves'}
+                            action={routes.prefix + (selected ? '/shelves/' + selected.id : '/shelves')}
                             method={selected ? 'patch' : 'post'}
                             resetOnSuccess
                             options={{ preserveScroll: true }}

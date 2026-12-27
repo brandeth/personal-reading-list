@@ -6,6 +6,46 @@ use laravel::time::civil::date;
 use serde_json::Value;
 
 #[laravel::test]
+async fn saved_search_only_matches_the_readers_own_entries(app: Application) -> laravel::Result<()> {
+    let user = User::factory().create().await?;
+    let other = User::factory().create().await?;
+    let metadata = BookMetadata {
+        title: "Kindred".into(),
+        contributors: Json(vec!["Octavia Butler".into()]),
+        isbn13: Some("9780807083697".into()),
+        ..Default::default()
+    };
+    let book = create!(Book { metadata }).await?;
+    for reader in [&user, &other] {
+        let shelves = Shelf::listing(reader).await?;
+        let mut entry = LibraryEntry::add(reader, &book, &shelves[1]).await?;
+        if reader.id == user.id {
+            update!(entry {
+                note: "Revisit".to_owned()
+            })
+            .await?;
+        }
+    }
+    for term in ["kindred", "BUTLER", "9780807083697", "revisit"] {
+        app.get(format!("/library?shelf=all&search={term}"))
+            .acting_as(&user)
+            .await
+            .assert_ok()
+            .assert_inertia()
+            .equals("listing.search", term)
+            .equals("listing.total", 1)
+            .equals("books.0.title", "Kindred");
+    }
+    app.get("/library?search=revisit")
+        .acting_as(&other)
+        .await
+        .assert_ok()
+        .assert_inertia()
+        .has_count("books", 0);
+    Ok(())
+}
+
+#[laravel::test]
 async fn overview_limits_each_shelf_and_pages_large_libraries(app: Application) -> laravel::Result<()> {
     let user = User::factory().create().await?;
     let shelves = Shelf::listing(&user).await?;

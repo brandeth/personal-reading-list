@@ -10,6 +10,12 @@ use crate::http::handlers::{
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
     route.get("/guest", guest_library::index);
+    route.post("/guest/shelves", guest_library::shelves::store);
+    route.patch("/guest/shelves/{id}", guest_library::shelves::update);
+    route.delete("/guest/shelves/{id}", guest_library::shelves::destroy);
+    route.patch("/guest/shelf-order", guest_library::shelf_order::update);
+    route.patch("/guest/entries/{id}/shelf", guest_library::entry_shelves::update);
+    route.put("/guest/reading-goal", guest_library::reading_goals::update);
 
     route.middleware(RedirectIfAuthenticated).group(|route| {
         route.get("/login", sessions::create);

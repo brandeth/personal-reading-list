@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test';
 import books from '../../database/seeders/guest-books.json';
-import { shelfBooks, shelfUrl, visibleBooks } from './library';
+import { guestView, libraryRoutes, shelfBooks, visibleBooks } from './library';
 
 test('private books use current shelf names and retain server order for same-day additions', () => {
     const entries = [
@@ -17,11 +17,15 @@ test('private books use current shelf names and retain server order for same-day
 });
 
 test('page links preserve server filters and clearing returns to the same shelf', () => {
+    const shelfUrl = libraryRoutes(false).shelf;
     const listing = { page: 1, pages: 3, total: 55, sort: 'date_read', author: 'A & B', genre: 'Sci Fi', rating: 4 };
     expect(shelfUrl(42, listing, 2)).toBe(
         '/library?shelf=42&sort=date_read&genre=Sci+Fi&author=A+%26+B&rating=4&page=2',
     );
     expect(shelfUrl(42)).toBe('/library?shelf=42');
+    expect(shelfUrl(null, { ...listing, search: 'A #1' }, 2)).toBe(
+        '/library?shelf=all&search=A+%231&sort=date_read&genre=Sci+Fi&author=A+%26+B&rating=4&page=2',
+    );
     expect(shelfUrl(null, listing)).toBe('/library?shelf=all&sort=date_read&genre=Sci+Fi&author=A+%26+B&rating=4');
 });
 
@@ -58,4 +62,22 @@ test('completed and rated books sort ahead of missing values', () => {
     const byRating = visibleBooks(books, 'All Books', '', 'Rating');
     expect(byRating[0].rating).toBe(5);
     expect(byRating.at(-1)?.rating).toBeNull();
+});
+
+test('demo links keep guests in their session across previews, filters and pages', () => {
+    const routes = libraryRoutes(true);
+    const shelves = [
+        { id: 1, name: 'Currently Reading', kind: 'currently_reading' as const, count: 5 },
+        { id: 2, name: 'Read', kind: 'read' as const, count: 20 },
+    ];
+    const view = (url: string) => guestView(books, shelves, url, { year: 2026, target: 36 });
+    expect(view('/guest').books[0].title).toBe('Project Hail Mary');
+    expect(view(routes.overview).overview).toEqual({ year: 2026, target: 36, finished: 15 });
+    expect(view(routes.overview).books).toHaveLength(11);
+    expect(view(routes.shelf()).books).toHaveLength(24);
+    expect(view('/guest?shelf=all&page=2').books).toHaveLength(21);
+    const filtered = view('/guest?shelf=all&author=herbert&genre=fiction&rating=5&sort=title');
+    expect(filtered.books.map((b) => b.title)).toEqual(['Dune']);
+    expect(routes.shelf(2)).toBe('/guest?shelf=2');
+    expect(view(routes.shelf(999)).activeShelf).toBe(1);
 });

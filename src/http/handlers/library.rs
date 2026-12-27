@@ -24,6 +24,8 @@ enum Sort {
 #[laravel::query]
 pub struct LibraryFilter {
     shelf: Option<String>,
+    #[validate(max_length(200))]
+    search: Option<String>,
     #[default]
     sort: Sort,
     genre: Option<String>,
@@ -46,7 +48,7 @@ pub async fn index(
         .as_deref()
         .and_then(|s| s.parse::<u64>().ok())
         .filter(|id| shelves.iter().any(|s| s.id == *id));
-    let (entries, overview, listing) = if filter.shelf.is_none() {
+    let (entries, overview, listing) = if filter.shelf.is_none() && filter.search.is_none() {
         let summary = overview(&user).await?;
         (previews(user.id).await?, Some(summary), None)
     } else {
@@ -120,6 +122,16 @@ async fn shelf_page(
     if let Some(id) = shelf {
         entries = entries.filter(LibraryEntry::shelf_id.eq(id));
     }
+    if let Some(search) = &filter.search {
+        entries = entries.filter(db::raw!(
+            "(strpos(lower(metadata_snapshot ->> 'title'), lower({search})) > 0
+              OR strpos(lower(note), lower({search})) > 0
+              OR strpos(lower(metadata_snapshot ->> 'isbn10'), lower({search})) > 0
+              OR strpos(metadata_snapshot ->> 'isbn13', {search}) > 0
+              OR EXISTS (SELECT FROM jsonb_array_elements_text(metadata_snapshot -> 'contributors') a
+                         WHERE strpos(lower(a), lower({search})) > 0))"
+        ));
+    }
     if let Some(rating) = filter.rating {
         entries = entries.filter(LibraryEntry::rating.eq(rating));
     }
@@ -157,6 +169,7 @@ async fn shelf_page(
         .get()
         .await?;
     let listing = json!({
+        "search": filter.search,
         "total": total, "pages": pages, "page": page,
         "sort": filter.sort, "genre": filter.genre, "author": filter.author, "rating": filter.rating,
     });
