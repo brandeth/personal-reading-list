@@ -2,7 +2,10 @@ use laravel::auth::{Authenticate, RedirectIfAuthenticated};
 use laravel::http::middleware::Throttle;
 use laravel::prelude::*;
 
-use crate::http::handlers::{guest_library, landing, library, password_reset_links, passwords, registration, sessions};
+use crate::http::handlers::{
+    entry_shelves, guest_library, landing, library, password_reset_links, passwords, registration, sessions,
+    shelf_order, shelves,
+};
 
 pub fn routes(route: &mut Router) {
     route.get("/", landing::show);
@@ -29,6 +32,11 @@ pub fn routes(route: &mut Router) {
 
     route.middleware(Authenticate).group(|route| {
         route.get("/library", library::index);
+        route.post("/shelves", shelves::store);
+        route.patch("/shelves/{id}", shelves::update);
+        route.delete("/shelves/{id}", shelves::destroy);
+        route.patch("/shelf-order", shelf_order::update);
+        route.patch("/entries/{id}/shelf", entry_shelves::update);
         route.post("/logout", sessions::destroy);
     });
 

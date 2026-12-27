@@ -2,23 +2,26 @@ import { Form, Head, Link } from '@inertiajs/react';
 import { ArrowUpDown, Book, Bookmark, BookOpen, Check, LibraryBig, LogOut, Menu, Search, Star, X } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { BookCover } from '../components/BookCover';
-import { type Book as LibraryBook, sortOptions, visibleBooks } from '../library';
+import { ShelfManager } from '../components/ShelfManager';
+import { type Book as LibraryBook, type Shelf, shelfBooks, sortOptions, visibleBooks } from '../library';
 
 interface Props {
     books: LibraryBook[];
     goal?: { year: number; target: number };
     readerName?: string;
     signedIn?: boolean;
+    shelves?: Shelf[];
+    activeShelf?: number | null;
 }
 
-const shelves = [
+const icons = { currently_reading: BookOpen, want_to_read: Bookmark, read: Check };
+const demoShelves = [
     { name: 'All Books', icon: Book },
     { name: 'Currently Reading', icon: BookOpen },
     { name: 'Want to Read', icon: Bookmark },
     { name: 'Read', icon: Check },
+    { name: 'Favorites', icon: Star },
 ];
-
-const demoShelves = [...shelves, { name: 'Favorites', icon: Star }];
 
 function SearchField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
     return (
@@ -39,15 +42,23 @@ function SearchField({ label, value, onChange }: { label: string; value: string;
 function Sidebar({
     books,
     goal,
-    readerName,
+    shelves,
+    activeShelf,
     active,
     select,
     close,
 }: Props & { active: string; select: (shelf: string) => void; close?: () => void }) {
     const [filter, setFilter] = useState('');
-    const matches = (readerName ? shelves : demoShelves).filter((shelf) =>
-        shelf.name.toLowerCase().includes(filter.trim().toLowerCase()),
-    );
+    const matches = (name: string) => name.toLowerCase().includes(filter.trim().toLowerCase());
+    const personal =
+        shelves &&
+        [
+            { id: null, name: 'All Books', count: shelves.reduce((total, s) => total + s.count, 0), icon: Book },
+            ...shelves.map((s) => ({ ...s, icon: s.kind ? icons[s.kind] : LibraryBig })),
+        ].filter((s) => matches(s.name));
+    const demo = demoShelves.filter((s) => matches(s.name));
+    const row =
+        'flex min-h-11 w-full items-center gap-2.5 border-l-[3px] border-transparent px-5 text-left text-sm hover:bg-track focus-visible:-outline-offset-3 aria-[current=page]:border-accent aria-[current=page]:bg-tint aria-[current=page]:font-semibold aria-[current=page]:text-strong md:min-h-9';
 
     return (
         <div className="flex min-h-full flex-col bg-linen text-secondary">
@@ -69,30 +80,50 @@ function Sidebar({
             <div className="px-4">
                 <SearchField label="Search shelves" value={filter} onChange={setFilter} />
             </div>
-            <nav aria-label="Library shelves" className="my-5">
+            <nav aria-label="Library shelves" className="my-5 flex flex-col">
                 <p className="mb-1.5 px-5 text-[11px] font-bold tracking-wide text-muted uppercase">Library</p>
-                {matches.map(({ name, icon: Icon }) => (
-                    <button
-                        key={name}
-                        aria-current={active === name ? 'page' : undefined}
-                        onClick={() => {
-                            select(name);
-                            setFilter('');
-                        }}
-                        className="flex min-h-11 w-full items-center gap-2.5 border-l-[3px] border-transparent pr-5 pl-5 text-sm hover:bg-track focus-visible:-outline-offset-3 aria-[current=page]:border-accent aria-[current=page]:bg-tint aria-[current=page]:font-semibold aria-[current=page]:text-strong md:min-h-9"
-                    >
-                        <Icon size={18} aria-hidden="true" />
-                        {name}
-                        <span className="ml-auto text-xs">
-                            {name === 'All Books' ? books.length : books.filter((book) => book.shelf === name).length}
-                        </span>
-                    </button>
-                ))}
-                {!matches.length && (
+                {personal
+                    ? personal.map(({ id, name, icon: Icon, count }) => (
+                          <Link
+                              key={id ?? 'all'}
+                              href={id ? '/library?shelf=' + id : '/library'}
+                              aria-current={activeShelf === id ? 'page' : undefined}
+                              onClick={() => {
+                                  setFilter('');
+                                  close?.();
+                              }}
+                              className={row}
+                          >
+                              <Icon size={18} className="shrink-0" aria-hidden="true" />
+                              <span className="wrap-anywhere">{name}</span>
+                              <span className="ml-auto text-xs">{count}</span>
+                          </Link>
+                      ))
+                    : demo.map(({ name, icon: Icon }) => (
+                          <button
+                              key={name}
+                              aria-current={active === name ? 'page' : undefined}
+                              onClick={() => {
+                                  select(name);
+                                  setFilter('');
+                              }}
+                              className={row}
+                          >
+                              <Icon size={18} aria-hidden="true" />
+                              {name}
+                              <span className="ml-auto text-xs">
+                                  {name === 'All Books'
+                                      ? books.length
+                                      : books.filter((book) => book.shelf === name).length}
+                              </span>
+                          </button>
+                      ))}
+                {!(personal ?? demo).length && (
                     <p role="status" className="px-5 text-sm">
                         No matching shelves. Try a shorter name.
                     </p>
                 )}
+                {shelves && <ShelfManager shelves={shelves} />}
             </nav>
             {goal && <ReadingGoal goal={goal} books={books} />}
         </div>
@@ -150,13 +181,15 @@ function BookCard({ book, open }: { book: LibraryBook; open: () => void }) {
                     </button>
                 </h2>
                 <p className="mt-1 line-clamp-2 text-[13px] text-secondary">{book.author}</p>
-                <span className="mt-2 truncate rounded bg-linen px-2.5 py-0.5 text-[11px] text-secondary">
-                    {book.genres[1] ?? book.genres[0]}
-                </span>
+                {!!book.genres.length && (
+                    <span className="mt-2 truncate rounded bg-linen px-2.5 py-0.5 text-[11px] text-secondary">
+                        {book.genres[1] ?? book.genres[0]}
+                    </span>
+                )}
                 {book.progress !== null ? (
                     <Progress value={book.progress} title={book.title} />
                 ) : (
-                    <div className="mt-auto flex flex-wrap justify-between gap-1 pt-2 text-xs text-secondary">
+                    <div className="mt-auto flex flex-wrap justify-between gap-1 pt-2 text-xs wrap-anywhere text-secondary">
                         {book.shelf}
                         {book.rating && (
                             <span className="flex items-center gap-1" aria-label={book.rating + ' out of 5 stars'}>
@@ -171,7 +204,15 @@ function BookCard({ book, open }: { book: LibraryBook; open: () => void }) {
     );
 }
 
-function BookDetails({ book }: { book: LibraryBook }) {
+function BookDetails({
+    book,
+    shelves,
+    onMoveResult,
+}: {
+    book: LibraryBook;
+    shelves?: Shelf[];
+    onMoveResult: (message: string) => void;
+}) {
     const isbn = book.isbn13 ?? book.isbn10;
     const fields = [
         ['Publisher', book.publisher],
@@ -185,9 +226,9 @@ function BookDetails({ book }: { book: LibraryBook }) {
 
     return (
         <>
-            <div className="flex flex-col items-center gap-6 sm:flex-row">
+            <div className="flex flex-col items-center gap-6 wrap-anywhere sm:flex-row">
                 <BookCover book={book} large />
-                <div className="w-full">
+                <div className="w-full min-w-0">
                     <p className="text-sm font-semibold text-strong">{book.shelf}</p>
                     <h2 id="book-title" className="my-2 font-serif text-2xl font-bold text-balance">
                         {book.title}
@@ -197,6 +238,51 @@ function BookDetails({ book }: { book: LibraryBook }) {
                     {book.progress !== null && <Progress value={book.progress} title={book.title} />}
                 </div>
             </div>
+            {shelves && (
+                <Form
+                    action={'/entries/' + book.id + '/shelf'}
+                    method="patch"
+                    options={{ preserveScroll: true }}
+                    onSuccess={() => onMoveResult(book.title + ' moved.')}
+                    onError={(errors) => onMoveResult(errors.shelf_id || 'Could not move this book. Please try again.')}
+                    className="mt-5"
+                >
+                    {({ processing }) => (
+                        <>
+                            <input type="hidden" name="from_shelf_id" value={book.shelfId} />
+                            <label htmlFor="destination" className="text-sm font-medium">
+                                Move to shelf
+                            </label>
+                            <div className="mt-1 flex flex-wrap gap-2 text-sm">
+                                <select
+                                    id="destination"
+                                    name="shelf_id"
+                                    required
+                                    defaultValue=""
+                                    className="min-h-11 min-w-0 flex-1 basis-40 rounded-lg border border-edge bg-white px-2"
+                                >
+                                    <option value="" disabled>
+                                        Choose a shelf
+                                    </option>
+                                    {shelves
+                                        .filter((s) => s.id !== book.shelfId)
+                                        .map((s) => (
+                                            <option key={s.id} value={s.id}>
+                                                {s.name}
+                                            </option>
+                                        ))}
+                                </select>
+                                <button
+                                    disabled={processing}
+                                    className="min-h-11 rounded-lg bg-accent px-4 font-semibold text-white hover:bg-strong"
+                                >
+                                    Move book
+                                </button>
+                            </div>
+                        </>
+                    )}
+                </Form>
+            )}
             {book.description && <p className="mt-6 font-serif leading-relaxed">{book.description}</p>}
             <dl className="my-5 divide-y divide-rule text-sm">
                 {fields.map(
@@ -227,23 +313,27 @@ function BookDetails({ book }: { book: LibraryBook }) {
     );
 }
 
-export default function Library({ books, goal, readerName, signedIn }: Props) {
-    const [shelf, setShelf] = useState(readerName ? 'All Books' : 'Currently Reading');
+export default function Library({ books, goal, readerName, signedIn, shelves, activeShelf }: Props) {
+    const [demoShelf, setDemoShelf] = useState('Currently Reading');
+    const shelf = shelves ? (shelves.find((s) => s.id === activeShelf)?.name ?? 'All Books') : demoShelf;
+    const [notice, setNotice] = useState('');
     const [query, setQuery] = useState('');
     const [sort, setSort] = useState<keyof typeof sortOptions>('Recent');
     const [selected, setSelected] = useState<LibraryBook | null>(null);
     const drawer = useRef<HTMLDialogElement>(null);
     const details = useRef<HTMLDialogElement>(null);
-    const results = visibleBooks(books, shelf, query, sort);
+    const results = shelves ? shelfBooks(books, shelves, sort) : visibleBooks(books, shelf, query, sort);
+    const hasBooks = shelves?.some((s) => s.count > 0);
     const heading = query.trim() ? 'Search results' : shelf;
     const sidebar = {
         books,
         goal,
-        readerName,
+        shelves,
+        activeShelf,
         active: query.trim() ? '' : shelf,
         select: (name: string) => {
             setQuery('');
-            setShelf(name);
+            setDemoShelf(name);
             drawer.current?.close();
             window.scrollTo(0, 0);
         },
@@ -319,7 +409,9 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
             <main id="library" tabIndex={-1} className="mx-auto max-w-[76rem] p-4 focus:outline-none md:p-8">
                 <div className="mb-6 flex flex-wrap items-center justify-between gap-3">
                     <div className="flex flex-wrap items-baseline gap-2.5" aria-live="polite">
-                        <h1 className="font-serif text-2xl leading-tight font-bold sm:text-[28px]">{heading}</h1>
+                        <h1 className="font-serif text-2xl leading-tight font-bold wrap-anywhere sm:text-[28px]">
+                            {heading}
+                        </h1>
                         <span className="text-sm text-muted">
                             {results.length} {results.length === 1 ? 'book' : 'books'}
                         </span>
@@ -340,6 +432,9 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
                         </label>
                     )}
                 </div>
+                <p role="status" className="mb-4 text-sm wrap-anywhere text-strong empty:mb-0">
+                    {notice}
+                </p>
                 {results.length > 0 ? (
                     <ul className="book-grid">
                         {results.map((book) => (
@@ -348,6 +443,7 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
                                 book={book}
                                 open={() => {
                                     setSelected(book);
+                                    setNotice('');
                                     details.current?.showModal();
                                 }}
                             />
@@ -361,16 +457,32 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
                         <h2 className="font-serif text-2xl font-semibold">
                             {shelf === 'All Books' ? 'Your library is empty' : 'This shelf is empty'}
                         </h2>
-                        <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
-                            Your shelves are private. Explore the demo to see how books, notes and reading progress look
-                            together.
-                        </p>
-                        <Link
-                            href="/guest"
-                            className="mt-5 flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-strong"
-                        >
-                            <BookOpen size={17} aria-hidden="true" /> Browse the demo library
-                        </Link>
+                        {hasBooks ? (
+                            <>
+                                <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
+                                    Open a book in All Books and use “Move to shelf” to place it here.
+                                </p>
+                                <Link
+                                    href="/library"
+                                    className="mt-4 flex min-h-11 items-center font-semibold text-strong underline"
+                                >
+                                    View all books
+                                </Link>
+                            </>
+                        ) : (
+                            <>
+                                <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
+                                    Your shelves are private. Explore the demo to see how books, notes and reading
+                                    progress look together.
+                                </p>
+                                <Link
+                                    href="/guest"
+                                    className="mt-5 flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-strong"
+                                >
+                                    <BookOpen size={17} aria-hidden="true" /> Browse the demo library
+                                </Link>
+                            </>
+                        )}
                     </section>
                 ) : (
                     <div className="py-12 text-center">
@@ -398,7 +510,18 @@ export default function Library({ books, goal, readerName, signedIn }: Props) {
                 >
                     <X size={20} />
                 </button>
-                {selected && <BookDetails book={selected} />}
+                {selected && (
+                    <BookDetails
+                        book={selected}
+                        shelves={shelves}
+                        onMoveResult={(message) => {
+                            details.current?.close();
+                            setNotice(message);
+                            document.getElementById('library')?.focus();
+                            window.scrollTo(0, 0);
+                        }}
+                    />
+                )}
             </dialog>
         </div>
     );

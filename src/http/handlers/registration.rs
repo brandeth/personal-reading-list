@@ -7,7 +7,7 @@ use laravel::prelude::*;
 use laravel::validation::invalid;
 
 use crate::http::handlers::library;
-use crate::models::User;
+use crate::models::{Shelf, User};
 
 pub async fn create() -> Page {
     inertia::render("auth/Register", props! {})
@@ -26,7 +26,13 @@ pub struct Registration {
 }
 
 pub async fn store(auth: Auth<User>, Valid(form): Valid<Registration>) -> laravel::Result<Redirect> {
-    let user = match create!(User { ..form }).await {
+    let registration = db::transaction(async |_| {
+        let user = create!(User { ..form }).await?;
+        Shelf::lock_for_reader(&user).await?;
+        Ok(user)
+    })
+    .await;
+    let user = match registration {
         Ok(user) => user,
         Err(error) if db::is_unique_violation(&error) => {
             invalid!(email => "This email address is already registered.");

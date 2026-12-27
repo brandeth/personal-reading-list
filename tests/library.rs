@@ -37,5 +37,10 @@ async fn guests_can_browse_the_sample_library(app: Application) {
 #[laravel::test]
 async fn guests_must_sign_in_before_accessing_private_routes(app: Application) {
     app.get("/library").await.assert_redirect_to("/login");
+    app.post("/shelves").await.assert_redirect_to("/login");
+    app.patch("/shelves/1").await.assert_redirect_to("/login");
+    app.delete("/shelves/1").await.assert_redirect_to("/login");
+    app.patch("/shelf-order").await.assert_redirect_to("/login");
+    app.patch("/entries/1/shelf").await.assert_redirect_to("/login");
     app.post("/logout").await.assert_redirect_to("/login");
 }
