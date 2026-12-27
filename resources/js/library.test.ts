@@ -1,6 +1,6 @@
 import { expect, test } from 'vite-plus/test';
 import books from '../../database/seeders/guest-books.json';
-import { shelfBooks, visibleBooks } from './library';
+import { shelfBooks, shelfUrl, visibleBooks } from './library';
 
 test('private books use current shelf names and retain server order for same-day additions', () => {
     const entries = [
@@ -11,10 +11,18 @@ test('private books use current shelf names and retain server order for same-day
         { id: 77, name: 'Monthly reads', kind: null, count: 1 },
         { id: 42, name: 'Book club', kind: null, count: 1 },
     ];
-    expect(shelfBooks(entries, shelves, 'Recent').map((book) => book.shelf)).toEqual(['Book club', 'Monthly reads']);
-    expect(shelfBooks(entries, shelves, 'Title').map((book) => book.id)).toEqual([11, 12]);
+    expect(shelfBooks(entries, shelves).map((book) => book.shelf)).toEqual(['Book club', 'Monthly reads']);
     shelves[1].name = 'Revisit';
-    expect(shelfBooks(entries, shelves, 'Recent')[0].shelf).toBe('Revisit');
+    expect(shelfBooks(entries, shelves)[0].shelf).toBe('Revisit');
+});
+
+test('page links preserve server filters and clearing returns to the same shelf', () => {
+    const listing = { page: 1, pages: 3, total: 55, sort: 'date_read', author: 'A & B', genre: 'Sci Fi', rating: 4 };
+    expect(shelfUrl(42, listing, 2)).toBe(
+        '/library?shelf=42&sort=date_read&genre=Sci+Fi&author=A+%26+B&rating=4&page=2',
+    );
+    expect(shelfUrl(42)).toBe('/library?shelf=42');
+    expect(shelfUrl(null, listing)).toBe('/library?shelf=all&sort=date_read&genre=Sci+Fi&author=A+%26+B&rating=4');
 });
 
 test('the guest shelves match the preview and cover the whole collection', () => {

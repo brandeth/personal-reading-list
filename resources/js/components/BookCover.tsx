@@ -3,13 +3,21 @@ import type { Book } from '../library';
 
 const colors = ['bg-[#234946]', 'bg-[#85462d]', 'bg-[#32465c]', 'bg-[#633848]', 'bg-[#68542d]'];
 
-export function BookCover({ book, large = false }: { book: Book; large?: boolean }) {
+export function BookCover({
+    book,
+    large = false,
+    preview = false,
+}: {
+    book: Book;
+    large?: boolean;
+    preview?: boolean;
+}) {
     const [loaded, setLoaded] = useState(false);
     const url = large ? book.coverUrl : book.coverUrl?.replace('-L.jpg', '-M.jpg');
     const alt = `Cover of ${book.title} by ${book.author}`;
     return (
         <span
-            className={`relative block aspect-2/3 shrink-0 overflow-hidden rounded shadow-book motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5 ${large ? 'w-36' : 'w-22 sm:w-25'} ${colors[book.id % colors.length]}`}
+            className={`relative block aspect-2/3 shrink-0 overflow-hidden rounded shadow-book motion-safe:transition-transform motion-safe:group-hover:-translate-y-0.5 ${preview ? 'w-full' : large ? 'w-36' : 'w-22 sm:w-25'} ${colors[book.id % colors.length]}`}
         >
             {!loaded && (
                 <span
