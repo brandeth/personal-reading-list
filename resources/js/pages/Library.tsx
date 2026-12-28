@@ -3,6 +3,7 @@ import {
     ArrowUpDown,
     Book,
     Bookmark,
+    BookSearch,
     BookOpen,
     Check,
     LayoutDashboard,
@@ -15,7 +16,8 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { BookCover } from '../components/BookCover';
-import { CatalogSearch } from '../components/CatalogSearch';
+import { CatalogSearch, type CatalogStart } from '../components/CatalogSearch';
+import { EmptyLibrary, EmptyShelf } from '../components/EmptyLibrary';
 import { LibraryOverview, type Overview } from '../components/LibraryOverview';
 import { ShelfFilters, ShelfPages } from '../components/ShelfBrowsing';
 import { ShelfManager } from '../components/ShelfManager';
@@ -331,7 +333,9 @@ export default function Library(props: Props) {
     const routes = libraryRoutes(!!goal);
     const view = goal ? guestView(books, shelves, url, goal) : props;
     const { activeShelf } = view;
-    const shelf = shelves.find((s) => s.id === activeShelf)?.name ?? 'All Books';
+    const selectedShelf = shelves.find((s) => s.id === activeShelf);
+    const shelf = selectedShelf?.name ?? 'All Books';
+    const [catalog, setCatalog] = useState<CatalogStart | null>(null);
     const [notice, setNotice] = useState('');
     const [query, setQuery] = useState('');
     const [sort, setSort] = useState<keyof typeof sortOptions>('Recent');
@@ -345,13 +349,15 @@ export default function Library(props: Props) {
     const hasBooks = shelves.some((s) => s.count > 0);
     const count = listing?.total ?? results.length;
     const filtered = listing && (listing.genre || listing.author || listing.rating);
-    const heading = overview ? 'Overview' : searching || listing?.search ? 'Saved search results' : shelf;
+    const savedSearch = searching ? query.trim() : listing?.search;
+    const heading = overview ? 'Overview' : savedSearch ? 'Saved search results' : shelf;
     function openBook(book: LibraryBook) {
         setSelected(book);
         setNotice('');
         details.current?.showModal();
     }
 
+    const welcome = <EmptyLibrary search={(term) => setCatalog({ query: term, autoSearch: true })} />;
     const sidebar = {
         books,
         goal,
@@ -386,45 +392,57 @@ export default function Library(props: Props) {
                 >
                     <Menu size={22} />
                 </button>
-                <div className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
-                    {readerName ? (
-                        <Form
-                            action="/library"
-                            method="get"
-                            options={{ preserveState: false }}
-                            className="flex items-center rounded-lg border border-edge bg-white pl-3 text-sm shadow-xs focus-within:ring-2 focus-within:ring-strong md:max-w-80"
-                        >
-                            <input type="hidden" name="shelf" value="all" />
-                            <input
-                                type="search"
-                                name="search"
-                                maxLength={200}
-                                aria-label="Search saved books"
-                                placeholder="Search saved books…"
-                                defaultValue={listing?.search ?? ''}
-                                className="min-w-0 flex-1 placeholder:text-muted focus-visible:outline-none"
-                            />
-                            <button
-                                aria-label="Search saved books"
-                                className="grid size-11 place-items-center text-strong md:size-9"
+                {(hasBooks || savedSearch) && (
+                    <div className="min-w-0 flex-1 max-sm:order-last max-sm:basis-full">
+                        {readerName ? (
+                            <Form
+                                action="/library"
+                                method="get"
+                                options={{ preserveState: false }}
+                                className="flex items-center rounded-lg border border-edge bg-white pl-3 text-sm shadow-xs focus-within:ring-2 focus-within:ring-strong md:max-w-80"
                             >
-                                <Search size={16} aria-hidden="true" />
-                            </button>
-                        </Form>
-                    ) : (
-                        <div className="md:max-w-80">
-                            <SearchField
-                                label="Search saved books"
-                                value={query}
-                                onChange={(value) => {
-                                    setQuery(value);
-                                    window.scrollTo(0, 0);
-                                }}
-                            />
-                        </div>
-                    )}
-                </div>
-                <CatalogSearch shelves={shelves} routes={routes} />
+                                <input type="hidden" name="shelf" value="all" />
+                                <input
+                                    type="search"
+                                    name="search"
+                                    maxLength={200}
+                                    aria-label="Search saved books"
+                                    placeholder="Search saved books…"
+                                    defaultValue={listing?.search ?? ''}
+                                    className="min-w-0 flex-1 placeholder:text-muted focus-visible:outline-none"
+                                />
+                                <button
+                                    aria-label="Search saved books"
+                                    className="grid size-11 place-items-center text-strong md:size-9"
+                                >
+                                    <Search size={16} aria-hidden="true" />
+                                </button>
+                            </Form>
+                        ) : (
+                            <div className="md:max-w-80">
+                                <SearchField
+                                    label="Search saved books"
+                                    value={query}
+                                    onChange={(value) => {
+                                        setQuery(value);
+                                        window.scrollTo(0, 0);
+                                    }}
+                                />
+                            </div>
+                        )}
+                    </div>
+                )}
+                <button
+                    aria-haspopup="dialog"
+                    aria-label="Search Open Library catalog"
+                    onClick={() => setCatalog({})}
+                    className="flex min-h-11 items-center gap-1.5 rounded-lg border border-accent bg-white px-2 text-sm font-semibold text-strong hover:bg-tint sm:px-3 md:min-h-9"
+                >
+                    <BookSearch size={17} aria-hidden="true" className="max-[360px]:hidden" />
+                    <span className="max-lg:capitalize">
+                        <span className="hidden lg:inline">Search </span>catalog
+                    </span>
+                </button>
                 {readerName ? (
                     <>
                         <p className="hidden max-w-40 truncate text-sm font-medium lg:block">{readerName}</p>
@@ -468,13 +486,19 @@ export default function Library(props: Props) {
                 <p role="status" className="mb-4 text-sm wrap-anywhere text-strong empty:mb-0">
                     {notice}
                 </p>
-                {overview ? (
+                {overview && !hasBooks ? (
+                    <>
+                        <h1 className="font-serif text-[28px] font-bold">My library</h1>
+                        {welcome}
+                    </>
+                ) : overview ? (
                     <LibraryOverview
                         routes={routes}
                         overview={overview}
                         shelves={shelves}
                         books={results}
                         open={openBook}
+                        add={(shelfId) => setCatalog({ shelfId })}
                     />
                 ) : (
                     <>
@@ -536,45 +560,21 @@ export default function Library(props: Props) {
                                     Clear filters
                                 </Link>
                             </div>
-                        ) : !searching && !listing?.search ? (
-                            <section className="flex min-h-80 flex-col items-center justify-center rounded-xl border border-rule bg-white px-6 py-12 text-center shadow-card">
-                                <div className="mb-5 rounded-full bg-tint p-4 text-strong">
-                                    <LibraryBig size={36} strokeWidth={1.5} aria-hidden="true" />
-                                </div>
-                                <h2 className="font-serif text-2xl font-semibold">
-                                    {shelf === 'All Books' ? 'Your library is empty' : 'This shelf is empty'}
+                        ) : savedSearch ? (
+                            <div className="flex flex-col items-center py-12 text-center">
+                                <h2 role="status" className="font-serif text-xl font-semibold">
+                                    No saved books found
                                 </h2>
-                                {hasBooks ? (
-                                    <>
-                                        <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
-                                            Open a book in All Books and use “Move to shelf” to place it here.
-                                        </p>
-                                        <Link
-                                            href={routes.shelf()}
-                                            className="mt-4 flex min-h-11 items-center font-semibold text-strong underline"
-                                        >
-                                            View all books
-                                        </Link>
-                                    </>
-                                ) : (
-                                    <>
-                                        <p className="mt-2 max-w-sm text-sm leading-relaxed text-secondary">
-                                            Your shelves are private. Explore the demo to see how books, notes and
-                                            reading progress look together.
-                                        </p>
-                                        <Link
-                                            href="/guest"
-                                            className="mt-5 flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-strong"
-                                        >
-                                            <BookOpen size={17} aria-hidden="true" /> Browse the demo library
-                                        </Link>
-                                    </>
-                                )}
-                            </section>
-                        ) : (
-                            <div className="py-12 text-center">
-                                <h2 className="font-serif text-xl font-semibold">No books found</h2>
-                                <p className="mt-2 text-secondary">Check the spelling or try an author’s name.</p>
+                                <p className="mt-2 text-secondary">
+                                    Try another search or look for this book in Open Library.
+                                </p>
+                                <button
+                                    className="mt-4 flex min-h-11 items-center gap-2 rounded-lg bg-accent px-4 text-sm font-semibold text-white hover:bg-strong"
+                                    aria-haspopup="dialog"
+                                    onClick={() => setCatalog({ query: savedSearch.slice(0, 200) })}
+                                >
+                                    <BookSearch size={17} aria-hidden="true" /> Search the catalog
+                                </button>
                                 {searching && (
                                     <button
                                         className="mt-3 min-h-11 font-semibold text-strong underline"
@@ -584,11 +584,22 @@ export default function Library(props: Props) {
                                     </button>
                                 )}
                             </div>
+                        ) : selectedShelf ? (
+                            <EmptyShelf
+                                shelf={selectedShelf}
+                                allBooks={hasBooks ? routes.shelf() : undefined}
+                                add={() => setCatalog({ shelfId: selectedShelf.id })}
+                            />
+                        ) : (
+                            welcome
                         )}
                         {listing && <ShelfPages routes={routes} shelf={activeShelf} listing={listing} />}
                     </>
                 )}
             </main>
+            {catalog && (
+                <CatalogSearch shelves={shelves} routes={routes} start={catalog} onClose={() => setCatalog(null)} />
+            )}
             <dialog
                 ref={details}
                 aria-labelledby="book-title"

@@ -1,6 +1,6 @@
 import { router, useHttp } from '@inertiajs/react';
-import { BookOpen, BookSearch, Check, ChevronDown, ExternalLink, LoaderCircle, Plus, Search, X } from 'lucide-react';
-import { useEffect, useRef, useState } from 'react';
+import { BookOpen, Check, ChevronDown, ExternalLink, LoaderCircle, Plus, Search, X } from 'lucide-react';
+import { type Ref, useEffect, useRef, useState } from 'react';
 import {
     catalogFailure,
     catalogResults,
@@ -12,7 +12,15 @@ import {
 import type { LibraryRoutes, Shelf } from '../library';
 import { BookCover } from './BookCover';
 
+export interface CatalogStart {
+    shelfId?: number;
+    query?: string;
+    autoSearch?: boolean;
+}
+
 interface CatalogProps {
+    start: CatalogStart;
+    onClose: () => void;
     shelves: Shelf[];
     routes: LibraryRoutes;
 }
@@ -20,6 +28,7 @@ interface CatalogProps {
 interface ResultProps {
     book: CatalogBook;
     index: number;
+    destination?: Shelf;
     shelves: Shelf[];
     busy: boolean;
     saving: boolean;
@@ -27,9 +36,8 @@ interface ResultProps {
     save: (shelf: number) => void;
 }
 
-function CatalogResult({ book, index, shelves, busy, saving, error, save }: ResultProps) {
+function CatalogResult({ book, index, shelves, destination, busy, saving, error, save }: ResultProps) {
     const author = book.authors.join(', ') || 'Unknown author';
-    const want = shelves.find((shelf) => shelf.kind === 'want_to_read');
     return (
         <li className="flex flex-col gap-4 rounded-xl border border-rule bg-white p-4 shadow-card">
             <div className="flex flex-1 items-start gap-4">
@@ -78,19 +86,19 @@ function CatalogResult({ book, index, shelves, busy, saving, error, save }: Resu
             ) : (
                 <div className="flex rounded-lg bg-accent text-sm font-semibold text-white">
                     <button
-                        className="flex min-h-11 flex-1 items-center justify-center gap-2 rounded-l-lg hover:bg-strong disabled:cursor-default"
-                        disabled={busy || !want}
-                        aria-label={'Add ' + book.title + ' to Want to Read'}
-                        onClick={() => want && save(want.id)}
+                        className="flex min-h-11 min-w-0 flex-1 items-center justify-center gap-2 rounded-l-lg px-2 py-2 wrap-anywhere hover:bg-strong disabled:cursor-default"
+                        disabled={busy || !destination}
+                        aria-label={'Add ' + book.title + ' to ' + destination?.name}
+                        onClick={() => destination && save(destination.id)}
                     >
                         {saving ? (
                             <LoaderCircle size={17} className="motion-safe:animate-spin" aria-hidden="true" />
                         ) : (
                             <Plus size={17} aria-hidden="true" />
                         )}
-                        {saving ? 'Saving…' : 'Want to Read'}
+                        {saving ? 'Saving…' : destination?.name}
                     </button>
-                    <label className="relative grid min-h-11 w-11 place-items-center rounded-r-lg border-l border-white/40 hover:bg-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-strong">
+                    <label className="relative grid min-h-11 w-11 shrink-0 place-items-center rounded-r-lg border-l border-white/40 hover:bg-strong focus-within:outline-2 focus-within:outline-offset-2 focus-within:outline-strong">
                         <ChevronDown size={18} aria-hidden="true" />
                         <select
                             aria-label={'Add ' + book.title + ' to another shelf'}
@@ -103,7 +111,7 @@ function CatalogResult({ book, index, shelves, busy, saving, error, save }: Resu
                                 Add to shelf
                             </option>
                             {shelves
-                                .filter((s) => s.kind !== 'want_to_read')
+                                .filter((s) => s.id !== destination?.id)
                                 .map((s) => (
                                     <option key={s.id} value={s.id}>
                                         {s.name}
@@ -122,34 +130,92 @@ function CatalogResult({ book, index, shelves, busy, saving, error, save }: Resu
     );
 }
 
-function CatalogForm({ close, shelves, routes }: CatalogProps & { close: () => void }) {
-    const { data, setData, processing, get, cancel } = useHttp<{ q: string }, CatalogPage>({ q: '' });
+interface FieldProps {
+    ref?: Ref<HTMLInputElement>;
+    value: string;
+    busy?: boolean;
+    change: (value: string) => void;
+    submit: () => void;
+}
+
+export function CatalogField({ ref, value, busy, change, submit }: FieldProps) {
+    const canSearch = !!value.trim() && !busy;
+    return (
+        <form
+            role="search"
+            aria-label="Open Library"
+            className="mt-3 flex gap-2"
+            onSubmit={(event) => {
+                event.preventDefault();
+                if (canSearch) submit();
+            }}
+        >
+            <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-edge bg-white px-3 text-muted shadow-xs focus-within:ring-2 focus-within:ring-strong">
+                <Search size={17} className="shrink-0 max-sm:hidden" aria-hidden="true" />
+                <input
+                    ref={ref}
+                    type="search"
+                    value={value}
+                    required
+                    maxLength={200}
+                    readOnly={busy}
+                    onChange={(event) => change(event.target.value)}
+                    placeholder="Title, author or ISBN"
+                    aria-label="Title, author or ISBN"
+                    className="min-w-0 flex-1 text-ink placeholder:text-muted focus-visible:outline-none sm:text-sm"
+                />
+            </label>
+            <button
+                disabled={!canSearch}
+                aria-label="Search catalog"
+                className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-accent text-sm font-semibold text-white hover:bg-strong disabled:cursor-default disabled:bg-secondary sm:px-5"
+            >
+                <Search size={18} aria-hidden="true" className="sm:hidden" />
+                <span className="max-sm:hidden">Search</span>
+            </button>
+        </form>
+    );
+}
+
+export function CatalogSearch({ start, shelves, routes, onClose }: CatalogProps) {
+    const dialog = useRef<HTMLDialogElement>(null);
+    const opener = useRef<Element | null>(null);
+    const destination = shelves.find((s) => s.id === start.shelfId) ?? shelves.find((s) => s.kind === 'want_to_read');
+    const { data, setData, processing, get, cancel } = useHttp<{ q: string }, CatalogPage>({ q: start.query ?? '' });
     const [results, setResults] = useState<CatalogResults | null>(null);
     const [error, setError] = useState('');
     const [saving, setSaving] = useState<CatalogBook | null>(null);
     const [failure, setFailure] = useState<{ book: CatalogBook; message: string } | null>(null);
     const input = useRef<HTMLInputElement>(null);
     const list = useRef<HTMLUListElement>(null);
+    const savedIndex = useRef<number | null>(null);
     const retry = useRef<HTMLButtonElement>(null);
     const busy = processing || !!saving;
     const canSearch = !!data.q.trim() && !busy;
 
     useEffect(() => {
+        opener.current = document.activeElement;
+        dialog.current?.showModal();
         input.current?.focus();
+        if (start.autoSearch) input.current?.form?.requestSubmit();
         return cancel;
-    }, [cancel]);
+    }, [cancel, start.autoSearch]);
+
+    useEffect(() => {
+        if (savedIndex.current === null) return;
+        list.current?.children[savedIndex.current]
+            ?.querySelector<HTMLElement>('[role="status"]')
+            ?.focus({ preventScroll: true });
+        savedIndex.current = null;
+    }, [results]);
 
     function save(book: CatalogBook, shelf: number) {
         if (busy || !results || book.saved || !book.resultId) return;
         setSaving(book);
         setFailure(null);
         const saved = () => {
+            savedIndex.current = results.books.indexOf(book);
             setResults(markSaved(results, book));
-            requestAnimationFrame(() =>
-                list.current?.children[results.books.indexOf(book)]
-                    ?.querySelector<HTMLElement>('[role="status"]')
-                    ?.focus({ preventScroll: true }),
-            );
         };
         const failed = (message = 'Could not save this book. Please try again.') => {
             setFailure({ book, message });
@@ -215,7 +281,23 @@ function CatalogForm({ close, shelves, routes }: CatalogProps & { close: () => v
     }
 
     return (
-        <>
+        <dialog
+            ref={dialog}
+            aria-labelledby="catalog-title"
+            onKeyDown={(event) => {
+                if (event.key === 'Escape' && event.target === input.current && !event.nativeEvent.isComposing) {
+                    event.preventDefault();
+                    event.currentTarget.close();
+                }
+            }}
+            onClose={() => {
+                onClose();
+                if (!opener.current?.isConnected || document.activeElement === document.body) {
+                    document.getElementById('library')?.focus();
+                }
+            }}
+            className="fixed inset-0 m-auto max-h-[90dvh] w-[min(52rem,94vw)] max-w-none rounded-2xl bg-paper text-ink shadow-xl"
+        >
             <div className="sticky top-0 z-10 border-b border-rule bg-paper p-4 sm:p-6">
                 <div className="flex items-center justify-between gap-2">
                     <h2 id="catalog-title" className="font-serif text-2xl font-bold">
@@ -223,49 +305,23 @@ function CatalogForm({ close, shelves, routes }: CatalogProps & { close: () => v
                     </h2>
                     <button
                         aria-label="Close catalog"
-                        onClick={close}
+                        onClick={() => dialog.current?.close()}
                         className="grid size-11 shrink-0 place-items-center rounded-lg hover:bg-linen"
                     >
                         <X size={20} />
                     </button>
                 </div>
-                <form
-                    role="search"
-                    aria-label="Open Library"
-                    className="mt-3 flex gap-2"
-                    onSubmit={(event) => {
-                        event.preventDefault();
-                        void search(null);
+                <CatalogField
+                    ref={input}
+                    value={data.q}
+                    busy={busy}
+                    change={(value) => {
+                        setData('q', value);
+                        setResults(null);
+                        setError('');
                     }}
-                >
-                    <label className="flex min-h-11 min-w-0 flex-1 items-center gap-2 rounded-lg border border-edge bg-white px-3 text-muted shadow-xs focus-within:ring-2 focus-within:ring-strong">
-                        <Search size={17} className="shrink-0 max-sm:hidden" aria-hidden="true" />
-                        <input
-                            ref={input}
-                            type="search"
-                            value={data.q}
-                            required
-                            maxLength={200}
-                            readOnly={busy}
-                            onChange={(event) => {
-                                setData('q', event.target.value);
-                                setResults(null);
-                                setError('');
-                            }}
-                            placeholder="Title, author or ISBN"
-                            aria-label="Title, author or ISBN"
-                            className="min-w-0 flex-1 text-ink placeholder:text-muted focus-visible:outline-none sm:text-sm"
-                        />
-                    </label>
-                    <button
-                        disabled={!canSearch}
-                        aria-label="Search catalog"
-                        className="flex min-h-11 min-w-11 items-center justify-center rounded-lg bg-accent text-sm font-semibold text-white hover:bg-strong disabled:cursor-default disabled:bg-secondary sm:px-5"
-                    >
-                        <Search size={18} aria-hidden="true" className="sm:hidden" />
-                        <span className="max-sm:hidden">Search</span>
-                    </button>
-                </form>
+                    submit={() => void search(null)}
+                />
             </div>
             <div className="p-4 sm:p-6">
                 <div role="status" className="text-sm text-secondary">
@@ -299,6 +355,7 @@ function CatalogForm({ close, shelves, routes }: CatalogProps & { close: () => v
                                 book={book}
                                 index={index}
                                 shelves={shelves}
+                                destination={destination}
                                 busy={busy}
                                 saving={saving === book}
                                 save={(shelf) => save(book, shelf)}
@@ -331,37 +388,6 @@ function CatalogForm({ close, shelves, routes }: CatalogProps & { close: () => v
                     )}
                 </div>
             </div>
-        </>
-    );
-}
-
-export function CatalogSearch(props: CatalogProps) {
-    const dialog = useRef<HTMLDialogElement>(null);
-    const [open, setOpen] = useState(false);
-    return (
-        <>
-            <button
-                aria-haspopup="dialog"
-                aria-label="Search Open Library catalog"
-                onClick={() => {
-                    setOpen(true);
-                    dialog.current?.showModal();
-                }}
-                className="flex min-h-11 items-center gap-1.5 rounded-lg border border-accent bg-white px-2 text-sm font-semibold text-strong hover:bg-tint sm:px-3 md:min-h-9"
-            >
-                <BookSearch size={17} aria-hidden="true" className="max-[360px]:hidden" />
-                <span className="max-lg:capitalize">
-                    <span className="hidden lg:inline">Search </span>catalog
-                </span>
-            </button>
-            <dialog
-                ref={dialog}
-                aria-labelledby="catalog-title"
-                onClose={() => setOpen(false)}
-                className="fixed inset-0 m-auto max-h-[90dvh] w-[min(52rem,94vw)] max-w-none rounded-2xl bg-paper text-ink shadow-xl"
-            >
-                {open && <CatalogForm {...props} close={() => dialog.current?.close()} />}
-            </dialog>
-        </>
+        </dialog>
     );
 }

@@ -118,9 +118,10 @@ interface Props {
     shelves: Shelf[];
     books: Book[];
     open: (book: Book) => void;
+    add: (shelfId: number) => void;
 }
 
-export function LibraryOverview({ routes, overview, shelves, books, open }: Props) {
+export function LibraryOverview({ routes, overview, shelves, books, open, add }: Props) {
     const total = shelves.reduce((sum, shelf) => sum + shelf.count, 0);
     const previews = new Map<number, Book[]>();
     for (const book of books) {
@@ -157,20 +158,6 @@ export function LibraryOverview({ routes, overview, shelves, books, open }: Prop
                 ))}
                 <YearlyGoal {...overview} routes={routes} />
             </div>
-            {!total && (
-                <section className="mb-6 rounded-xl bg-tint p-5">
-                    <h2 className="font-serif text-xl font-semibold">Your library is empty</h2>
-                    <p className="mt-2 text-sm text-secondary">
-                        Your shelves are private. Explore a sample library without changing yours.
-                    </p>
-                    <Link
-                        href="/guest"
-                        className="mt-2 inline-flex min-h-11 items-center text-sm font-semibold text-strong underline"
-                    >
-                        Browse the demo library
-                    </Link>
-                </section>
-            )}
             <div className="divide-y divide-rule">
                 {shelves.map((shelf) => (
                     <section key={shelf.id} aria-labelledby={'shelf-' + shelf.id} className="py-5 first:pt-0">
@@ -214,7 +201,13 @@ export function LibraryOverview({ routes, overview, shelves, books, open }: Prop
                                 ))}
                             </ul>
                         ) : (
-                            <p className="text-sm text-secondary">No books on this shelf yet.</p>
+                            <button
+                                className="min-h-11 text-sm font-semibold text-strong hover:underline"
+                                aria-haspopup="dialog"
+                                onClick={() => add(shelf.id)}
+                            >
+                                Add a book to <span className="wrap-anywhere">{shelf.name}</span>
+                            </button>
                         )}
                     </section>
                 ))}
