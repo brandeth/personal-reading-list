@@ -424,7 +424,7 @@ export default function Library(props: Props) {
                         </div>
                     )}
                 </div>
-                <CatalogSearch />
+                <CatalogSearch shelves={shelves} routes={routes} />
                 {readerName ? (
                     <>
                         <p className="hidden max-w-40 truncate text-sm font-medium lg:block">{readerName}</p>

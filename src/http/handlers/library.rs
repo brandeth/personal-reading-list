@@ -5,7 +5,7 @@ use laravel::time::civil::date;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 
-use crate::models::{LibraryEntry, ReadingGoal, Shelf, User};
+use crate::models::{BookMetadata, LibraryEntry, ReadingGoal, Shelf, User};
 
 const PAGE_SIZE: u64 = 24;
 
@@ -177,12 +177,22 @@ async fn shelf_page(
 }
 
 fn book_props(entry: &LibraryEntry) -> Value {
-    let book = &entry.metadata_snapshot;
+    let mut props = metadata_props(&entry.metadata_snapshot);
+    props["id"] = json!(entry.id);
+    props["shelfId"] = json!(entry.shelf_id);
+    props["added"] = json!(entry.created_at.format("%Y-%m-%d"));
+    props["finished"] = json!(entry.finished_on);
+    props["rating"] = json!(entry.rating);
+    props["note"] = json!(entry.note);
+    props
+}
+
+pub(super) fn metadata_props(book: &BookMetadata) -> Value {
     json!({
-        "id": entry.id,
-        "shelfId": entry.shelf_id,
+        "workId": book.source_work_id,
+        "editionId": book.source_edition_id,
         "title": book.title,
-        "author": book.contributors.join(", "),
+        "author": if book.contributors.is_empty() { "Unknown author".to_owned() } else { book.contributors.join(", ") },
         "genres": book.genres,
         "coverUrl": book.cover_url,
         "isbn13": book.isbn13,
@@ -191,10 +201,9 @@ fn book_props(entry: &LibraryEntry) -> Value {
         "publisher": book.publisher,
         "pageCount": book.page_count,
         "description": book.description,
-        "added": entry.created_at.format("%Y-%m-%d"),
-        "finished": entry.finished_on,
+        "finished": null,
         "progress": null,
-        "rating": entry.rating,
-        "note": entry.note,
+        "rating": null,
+        "note": null,
     })
 }

@@ -12,7 +12,11 @@ In the demo, manage custom shelves, move books and edit the 2026 reading goal fr
 
 Use **Search saved books** to look through your shelves by title, author, ISBN or note. The demo updates as you type. In a private library, press Enter to search all your saved books.
 
-Choose **Search catalog** (**Catalog** on small screens) to search [Open Library](https://openlibrary.org/dev/docs/api/search) by title, author or ISBN. The catalog opens over the current library and shows up to 24 books at a time. Only submitted catalog queries go to Open Library. Adding results to a shelf comes in Phase 4.2.
+Choose **Search catalog** (**Catalog** on small screens) to search [Open Library](https://openlibrary.org/dev/docs/api/search) by title, author or ISBN. The catalog opens over the current library and shows up to 24 books at a time. Only submitted catalog queries go to Open Library.
+
+Select **Want to Read** to save a book in one click, or use the adjacent arrow to add it directly to another shelf. **Already Saved** means the work is in this library. Open the saved book to move it. Guest additions last for the demo session. Account additions stay in the private library.
+
+If a result expires, run the search again. Bookshelf needs a work ID, edition ID or valid ISBN to save a result. If all three are missing, try a different listing.
 
 The server caches successful searches for 15 minutes and allows one new provider request per second across readers sharing the same cache. Keep a shared cache store such as the default database in production. Set `OPEN_LIBRARY_CONTACT` to a public contact email for the application's User-Agent before regular use. See [Open Library’s usage guidelines](https://openlibrary.org/developers/api).
 

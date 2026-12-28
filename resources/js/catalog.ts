@@ -1,4 +1,7 @@
 export interface CatalogBook {
+    pageKey: string;
+    resultId: string | null;
+    saved: boolean;
     workId: string | null;
     title: string;
     authors: string[];
@@ -19,11 +22,26 @@ export interface CatalogResults extends CatalogPage {
 }
 
 export function catalogResults(term: string, response: CatalogPage, previous: CatalogResults | null): CatalogResults {
+    const books = [...(previous?.books ?? [])];
+    const seen = new Set(books.map((book) => book.workId ?? book.resultId));
+    for (const book of response.books) {
+        const id = book.workId ?? book.resultId;
+        if (id && seen.has(id)) continue;
+        seen.add(id);
+        books.push(book);
+    }
     return {
         ...response,
         term: term.trim(),
         page: (previous?.page ?? 0) + 1,
-        books: [...(previous?.books ?? []), ...response.books],
+        books,
+    };
+}
+
+export function markSaved(results: CatalogResults, selected: CatalogBook): CatalogResults {
+    return {
+        ...results,
+        books: results.books.map((book) => (book === selected ? { ...book, saved: true } : book)),
     };
 }
 

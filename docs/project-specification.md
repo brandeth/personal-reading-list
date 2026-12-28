@@ -36,7 +36,7 @@ This checklist is the project plan and progress record. Work in order unless a u
 ## Phase 4 — Find and add books
 
 - [x] **4.1 Catalog search.** Distinguish Open Library discovery from searching saved books. Support title, author and ISBN, 20–30 results at a time, more results, covers, authors, first publication year and page count. Provide loading, no-match, offline, timeout, rate-limit and retry states. Cache and throttle provider calls, targeting at most one sustained request per second.
-- [ ] **4.2 Add to shelf.** Offer one-action Want to Read and a shelf chooser. Group editions by work ID, normalize ISBNs and handle missing identifiers without merging unrelated titles. Mark saved books and reject duplicate submissions. Test with HTTP fakes including incomplete, malformed and unavailable responses.
+- [x] **4.2 Add to shelf.** Offer one-action Want to Read and a shelf chooser. Group editions by work ID, normalize ISBNs and handle missing identifiers without merging unrelated titles. Mark saved books and reject duplicate submissions. Test with HTTP fakes including incomplete, malformed and unavailable responses.
 - [ ] **4.3 Discovery decision.** Discuss the empty library and browsing suggestions before building a discovery experience beyond basic search.
 
 ## Phase 5 — Reading, notes and goals
@@ -99,4 +99,10 @@ Phase 4.1 adds Search catalog to both libraries. It opens Open Library in a dial
 
 Phase 4.1 passed 45 Rust tests on isolated PostgreSQL, eight frontend tests, formatting, Clippy, TypeScript, lint and the production build. The [catalog HTTP tests](../tests/catalog.rs) cover metadata gaps, formatted ISBNs, pagination, expiry, throttling, malformed data, failed connections, gateway timeouts and retries. Private search tests verify ownership. Browser checks at 320, 375 and 1280 px covered demo and private search, live title, author and ISBN queries, loading, no matches, 24-to-48 pagination, keyboard focus and Escape. A simulated rate limit preserved page one and retry loaded page two. Stopping the test server verified offline feedback. Timeout handling was tested with fakes. The development database was unchanged.
 
-Next, implement Phase 4.2. Let guest and signed-in readers save a catalog result to Want to Read or choose a shelf. Resolve work and edition identifiers before saving so repeat submissions cannot create duplicate entries and unrelated books with missing identifiers stay distinct.
+Phase 4.2 adds one-click Want to Read and a shelf dropdown. `POST /entries` and `POST /guest/entries` resolve selections from the 15-minute catalog cache and verify the destination shelf. Saves refresh counts while the dialog stays open. Search responses compute Already Saved separately for each reader or demo session. Guest additions expire with the session. No migration is needed.
+
+Work IDs group editions. When a work ID is missing, Bookshelf checks edition IDs and checksum-validated ISBNs, including equivalent ISBN-10 and ISBN-13 forms. A result without any usable identifier stays visible but cannot be saved. Titles alone never establish identity. Expired results require a fresh search. A duplicate submission leaves the existing shelf and metadata unchanged.
+
+Phase 4.2 passed 49 Rust tests on isolated PostgreSQL and nine frontend tests, formatting, Clippy, TypeScript, lint and the production build. The [save tests](../tests/catalog_entries.rs) cover different editions, missing and malformed identifiers, shared book records, ownership, session isolation, invalid shelves, stale selections and duplicates. Live Open Library checks at 1280 and 320 px covered one-click saves, the shelf dropdown, updated counts, refresh, saved indicators and guest and account separation. A stale submission from another tab preserved the first shelf. Stopping the local server confirmed inline feedback for an offline save. Retrying in the same dialog after restart added exactly one book. The development database was unchanged.
+
+Next, discuss Phase 4.3. Decide what an empty library should show and whether to offer browsing suggestions alongside search before building any discovery features.
